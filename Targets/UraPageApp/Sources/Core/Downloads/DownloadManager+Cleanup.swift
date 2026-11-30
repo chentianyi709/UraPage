@@ -82,7 +82,7 @@ extension DownloadManager {
 
         // 记录已全部删除，残留的暂停意图不再有对应作品。
         runRegistry.clearPause()
-        publishStructural()
+        publishMembershipChange()
         AppLogger.info("已清除全部下载，作品数=\(removedWorks)", category: "App.Download")
         return removedWorks
     }
@@ -128,6 +128,9 @@ extension DownloadManager {
                     category: "App.Download",
                 )
             }
+        }
+        if result.records.totalCount > 0 {
+            publishMembershipChange()
         }
         return result.records
     }
@@ -189,6 +192,9 @@ extension DownloadManager {
     /// `requestRun` 会拒绝清空门禁或已暂停的作品，因此必须先还原这两项。
     private func restoreAfterFailedRemoveAll(_ state: RemoveAllResumeState) async {
         removalGate.endRemoveAll()
+        guard removalGate.beginRestoreAll() else { return }
+
+        defer { removalGate.endRestoreAll() }
         runRegistry.replacePaused(with: state.originallyPaused)
         for comic in state.knownComics where !state.originallyPaused.contains(comic) {
             do {

@@ -105,13 +105,9 @@ struct DownloadedComicSummary: Identifiable, Hashable, Sendable {
     }
 }
 
-/// 下载记录分页游标：先按分组（未完成／已完成），组内按排序时间与「来源 + 作品」定位。
-///
-/// 未完成组的排序时间是最近一次入队时间，已完成组是完成时间；分组与时间分开存，
-/// 作品完成时只移动自身，不会把未完成组里入队更早的作品挤到已完成组之后。
+/// 下载记录分页游标：按添加下载时间与「来源 + 作品」定位。
 struct DownloadedComicCursor: Equatable, Sendable {
-    let sortGroup: Int
-    let sortAt: Date
+    let addedAt: Date
     let sourceID: String
     let comicID: String
 }

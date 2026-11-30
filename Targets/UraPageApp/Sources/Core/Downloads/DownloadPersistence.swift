@@ -58,7 +58,6 @@ actor DownloadPersistence {
             state: DownloadedComicSummary.aggregateState(counts: counts, coverState: coverState),
             completedChapterCount: counts[.completed] ?? 0,
             chapterCount: total,
-            now: Date(),
         )
     }
 

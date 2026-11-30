@@ -11,8 +11,9 @@ enum DownloadsDisplayError: Equatable, Sendable {
 
 /// 管理「下载记录」首屏、分页、下载变更订阅与暂停／继续／重试动作。
 ///
-/// 分页按「未完成组在前、已完成组在后」读取：未完成组按最近一次入队时间倒序，已完成组按完成时间倒序；
-/// 结构变化时按**已加载窗口**重读，保持列表长度与滚动位置，同时保证丢弃中间结构事件也不会漏状态。
+/// 分页顺序完全由 `addedAt` 倒序决定：最新添加的在前；暂停、继续、重试、完成都不改变位置。
+/// 页面不再二次排序，跨页顺序一致。结构变化（新增/删除）时按**已加载窗口**重读，
+/// 保持列表长度与滚动位置，同时保证丢弃中间结构事件也不会漏状态。
 @Observable
 @MainActor
 final class DownloadsModel {
@@ -209,9 +210,9 @@ final class DownloadsModel {
 
     /// 结构版本变化时重读已加载窗口；逐页进度原地替换，不重排。
     ///
-    /// 事件按结构版本连续下发：版本相同是逐页进度，版本 +1 且带快照就是这一条结构变化本身，
-    /// 两种情况都可以原地替换；只有版本跳跃（中间事件被 `bufferingNewest(1)` 丢弃）或结构变化
-    /// 不带快照（入队／继续／重试）时才按已加载窗口重读，保证丢弃事件也不漏状态。
+    /// 成员变化（新增／删除作品）必须重读窗口；其他状态事件若有 progress 快照直接替换。
+    /// 版本跳跃（中间事件被 `bufferingNewest(1)` 丢弃）或没有快照的状态变化也重读，
+    /// 保证丢弃事件、入队／继续／重试等没有可直接套用快照的情况也能收敛。
     private func handle(_ change: DownloadChange) {
         guard hasAppliedRevision else {
             hasAppliedRevision = true
@@ -228,7 +229,9 @@ final class DownloadsModel {
             return
         }
 
-        if let summary = change.progress {
+        if change.isMembershipChange {
+            requestRefresh()
+        } else if let summary = change.progress {
             replace(summary)
         } else {
             requestRefresh()
@@ -257,15 +260,7 @@ final class DownloadsModel {
     private func replace(_ summary: DownloadedComicSummary) {
         guard let index = items.firstIndex(where: { $0.identity == summary.identity }) else { return }
 
-        // 完成事件携带进度快照，但滚动列表的排序仍以持久化分组为准；跨组时重读已加载窗口，
-        // 让作品立即从「未完成」移到「已完成」首位，而不是原地替换后留在旧位置。
-        let wasCompleted = items[index].state == .completed
-        let isCompleted = summary.state == .completed
-        guard wasCompleted == isCompleted else {
-            requestRefresh()
-            return
-        }
-
+        // 列表顺序只由 addedAt 决定，状态变化只更新卡片内容，不触发重排或重读。
         items[index] = summary
     }
 }

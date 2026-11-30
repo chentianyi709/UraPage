@@ -57,7 +57,7 @@ extension DownloadManager {
         runRegistry.removePause(comic)
         publishStructural()
         await startCoverTransfer(comic)
-        await requestRun(comic)
+        await requestRun(comic, insertAtFront: true)
         AppLogger.info(
             "下载已继续，source=\(comic.sourceID.rawValue)，comic=\(comic.comicID)",
             category: "App.Download",
@@ -80,7 +80,7 @@ extension DownloadManager {
         runRegistry.removePause(comic)
         publishStructural()
         await startCoverTransfer(comic)
-        await requestRun(comic)
+        await requestRun(comic, insertAtFront: true)
         AppLogger.info(
             "下载已重试，source=\(comic.sourceID.rawValue)，comic=\(comic.comicID)",
             category: "App.Download",

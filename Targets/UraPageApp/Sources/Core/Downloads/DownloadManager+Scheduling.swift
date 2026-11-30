@@ -3,7 +3,13 @@ import Foundation
 // MARK: - 调度与生命周期
 
 extension DownloadManager {
-    func requestRun(_ comic: ComicIdentity) async {
+    /// 请求运行一个作品。
+    ///
+    /// - Parameter insertAtFront: 继续／重试时为 `true`，重新入队会插到等待队列最前；
+    ///   新下载使用默认 `false`，追加到队列末尾。
+    ///
+    /// 队列顺序只对当前进程有效：冷启动恢复按作品 `addedAt` 重新入队，不保留插队首的优先级。
+    func requestRun(_ comic: ComicIdentity, insertAtFront: Bool = false) async {
         guard removalGate.allowsWork(comic), !runRegistry.isHostRestarting(comic) else { return }
 
         // 自愈：无活动 run 时仍处于「下载中」的行只可能来自一次失败的写库（暂停／章节收尾），
@@ -21,8 +27,8 @@ extension DownloadManager {
 
         if runRegistry.hasActiveRun(comic) || runRegistry.isStarting(comic) {
             // 已有任务在跑或在启动：登记待运行，等当前任务收尾后由 pump 接力（用于暂停后继续等场景）。
-            if !runRegistry.isPaused(comic), !runRegistry.pendingRuns.contains(comic) {
-                runRegistry.appendPending(comic)
+            if !runRegistry.isPaused(comic) {
+                enqueuePending(comic, insertAtFront: insertAtFront)
             }
             return
         }
@@ -30,6 +36,15 @@ extension DownloadManager {
 
         if reserveStarting(comic) {
             await beginRun(comic)
+        } else {
+            enqueuePending(comic, insertAtFront: insertAtFront)
+        }
+    }
+
+    /// 登记等待队列：新下载追加到末尾，继续／重试插到最前；已在队里时不重复。
+    private func enqueuePending(_ comic: ComicIdentity, insertAtFront: Bool) {
+        if insertAtFront {
+            runRegistry.insertPendingFront(comic)
         } else if !runRegistry.pendingRuns.contains(comic) {
             runRegistry.appendPending(comic)
         }

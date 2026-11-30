@@ -70,7 +70,14 @@ final class DownloadsExportModel {
 
             // 先登记 lease，再构建计划：导出读取资产期间，「清除下载记录」与单作品删除
             // 会被 lease 门禁挡住，不会删掉正在读取的文件。
-            await manager.acquireExportAssetLease(for: comic, sessionID: leaseSessionID)
+            guard await manager.acquireExportAssetLease(for: comic, sessionID: leaseSessionID) else {
+                updatesContinuation.finish()
+                observer.cancel()
+                self?.failExport()
+                ToastCenter.shared.show("有作品正在打开或删除，请稍后重试", type: .error)
+                return
+            }
+
             defer {
                 updatesContinuation.finish()
                 observer.cancel()

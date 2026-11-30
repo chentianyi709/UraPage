@@ -97,7 +97,7 @@ actor DownloadManager {
             )
             return false
         }
-        publishStructural()
+        publishMembershipChange()
         AppLogger.info(
             "下载入队完成，作品=\(acceptedComics.count)，章节=\(requests.count)",
             category: "App.Download",
@@ -125,12 +125,8 @@ actor DownloadManager {
         }
 
         var resumedComics: [ComicIdentity] = []
-        var seenComics: Set<ComicIdentity> = []
         do {
-            for chapter in try await persistence().pendingChapters()
-                where seenComics.insert(chapter.comic).inserted {
-                resumedComics.append(chapter.comic)
-            }
+            resumedComics = try await persistence().pendingWorkIdentities()
         } catch {
             AppLogger.error(
                 "下载任务恢复列表读取失败，errorType=\(String(reflecting: type(of: error)))",
@@ -171,17 +167,22 @@ actor DownloadManager {
         enum RemoveStart {
             case started
             case enqueuingInProgress
+            case leaseInProgress
             case operationInProgress
         }
 
         private var removing: Set<ComicIdentity> = []
         private var enqueuing: [ComicIdentity: Int] = [:]
+        private var acquiringLeases: [ComicIdentity: Int] = [:]
+        private var restoring: Set<ComicIdentity> = []
         private var isRemovingAll = false
         private var isCleaningStorage = false
+        private var isRestoringAll = false
 
-        /// 开始一次入队事务：清空/清理期间、或混入正在删除的作品时整单拒绝。
+        /// 开始一次入队事务：清空/清理/整体恢复期间、或混入正在删除/恢复的作品时整单拒绝。
         mutating func beginEnqueue(_ comics: Set<ComicIdentity>) -> Bool {
-            guard !isRemovingAll, !isCleaningStorage else { return false }
+            guard !isRemovingAll, !isCleaningStorage, !isRestoringAll else { return false }
+            guard comics.isDisjoint(with: restoring) else { return false }
             guard comics.allSatisfy({ !removing.contains($0) }) else { return false }
 
             for comic in comics {
@@ -210,10 +211,36 @@ actor DownloadManager {
             }
         }
 
-        /// 开始删除一个作品；已在删除/清空中返回相应冲突。
+        /// 开始登记资产 lease（离线阅读／导出）；删除必须等登记完成后再看实际 lease。
+        ///
+        /// 登记与 `assetStore.acquireAssetLease` 之间没有挂起点地占用一个计数，
+        /// 删除入口据此拒绝，避免「检查无 lease → 别处登记 lease → 删除记录」的竞态。
+        mutating func beginAssetLease(_ comic: ComicIdentity) -> Bool {
+            guard !isRemovingAll, !isRestoringAll, !removing.contains(comic) else {
+                return false
+            }
+
+            acquiringLeases[comic, default: 0] += 1
+            return true
+        }
+
+        mutating func endAssetLease(_ comic: ComicIdentity) {
+            guard let count = acquiringLeases[comic] else { return }
+
+            if count <= 1 {
+                acquiringLeases[comic] = nil
+            } else {
+                acquiringLeases[comic] = count - 1
+            }
+        }
+
+        /// 开始删除一个作品；已在删除/清空、正在登记 lease 或正在恢复时返回相应冲突。
         mutating func beginRemove(_ comic: ComicIdentity) -> RemoveStart {
-            guard !isRemovingAll else { return .operationInProgress }
+            guard !isRemovingAll, !isRestoringAll, !restoring.contains(comic) else {
+                return .operationInProgress
+            }
             guard enqueuing[comic] == nil else { return .enqueuingInProgress }
+            guard acquiringLeases[comic] == nil else { return .leaseInProgress }
             guard !removing.contains(comic) else { return .operationInProgress }
 
             removing.insert(comic)
@@ -226,12 +253,38 @@ actor DownloadManager {
 
         /// 开始清除全部下载：其它门禁状态全空时才成功。
         mutating func beginRemoveAll() -> Bool {
-            guard !isRemovingAll, !isCleaningStorage,
-                  removing.isEmpty, enqueuing.isEmpty
+            guard !isRemovingAll, !isCleaningStorage, !isRestoringAll,
+                  removing.isEmpty, enqueuing.isEmpty,
+                  acquiringLeases.isEmpty, restoring.isEmpty
             else { return false }
 
             isRemovingAll = true
             return true
+        }
+
+        /// 删除失败后进入恢复屏障；恢复期间拒绝新的删除/清空，避免早释放门禁并发重入。
+        mutating func beginRestore(_ comic: ComicIdentity) -> Bool {
+            guard !isRemovingAll, !isRestoringAll, !removing.contains(comic) else {
+                return false
+            }
+
+            restoring.insert(comic)
+            return true
+        }
+
+        mutating func endRestore(_ comic: ComicIdentity) {
+            restoring.remove(comic)
+        }
+
+        mutating func beginRestoreAll() -> Bool {
+            guard !isRemovingAll, !isRestoringAll, restoring.isEmpty else { return false }
+
+            isRestoringAll = true
+            return true
+        }
+
+        mutating func endRestoreAll() {
+            isRestoringAll = false
         }
 
         mutating func endRemoveAll() {
@@ -240,7 +293,9 @@ actor DownloadManager {
 
         /// 开始删除无法读取记录 / 孤立资产：清空或另一项清理进行中时拒绝。
         mutating func beginStorageCleanup() -> Bool {
-            guard !isRemovingAll, !isCleaningStorage else { return false }
+            guard !isRemovingAll, !isCleaningStorage, !isRestoringAll, restoring.isEmpty else {
+                return false
+            }
 
             isCleaningStorage = true
             return true
@@ -314,6 +369,12 @@ actor DownloadManager {
 
         mutating func appendPending(_ comic: ComicIdentity) {
             pendingRuns.append(comic)
+        }
+
+        /// 插到等待队列最前（暂停后继续／失败重试）：下一次 `pump` 优先开始该作品。
+        mutating func insertPendingFront(_ comic: ComicIdentity) {
+            pendingRuns.removeAll { $0 == comic }
+            pendingRuns.insert(comic, at: 0)
         }
 
         mutating func removePending(_ comic: ComicIdentity) {

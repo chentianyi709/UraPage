@@ -17,8 +17,8 @@ final class StoredDownloadWork {
     // 一部作品一条记录。`#Unique` 自带唯一索引，列表按作品取行直接走它。
     #Unique<StoredDownloadWork>([\.sourceID, \.comicID])
 
-    // 下载记录分页：`sortGroup` 等值 + `sortAt` 定序 + 来源／作品做稳定 tiebreak。
-    #Index<StoredDownloadWork>([\.sortGroup, \.sortAt, \.sourceID, \.comicID])
+    // 下载记录分页：添加下载时间倒序 + 来源／作品做稳定 tiebreak。
+    #Index<StoredDownloadWork>([\.addedAt, \.sourceID, \.comicID])
 
     var sourceID: String
     var comicID: String
@@ -49,16 +49,10 @@ final class StoredDownloadWork {
     var completedChapterCount: Int
     var chapterCount: Int
 
-    /// 下载记录排序分组：0 未完成、1 已完成；已完成组永远排在未完成组之后。
+    /// 首次添加下载页的时间；创建后永不改变。
     ///
-    /// 由持久化层在聚合投影变化时维护（与 `state` 同一事务），列表排序只读本列。
-    private(set) var sortGroup: Int = 0
-
-    /// 组内排序时间：未完成组是最近一次入队时间，已完成组是完成时间。
-    ///
-    /// 入队时写入 `now`；作品首次进入已完成时改写为完成时刻，使完成后排在已完成组首位。
-    /// 分组与时间分开存，作品完成后回未完成组（补下章节）时仍能按入队时间恢复位置。
-    var sortAt: Date = Date.distantPast
+    /// 下载页按它倒序展示：最新添加的在最前；暂停、继续、重试、完成都不影响位置。
+    private(set) var addedAt: Date = Date.distantPast
 
     init(
         identity: ComicIdentity,
@@ -86,8 +80,7 @@ final class StoredDownloadWork {
         stateRawValue = state.rawValue
         self.completedChapterCount = completedChapterCount
         self.chapterCount = chapterCount
-        sortGroup = state == .completed ? 1 : 0
-        sortAt = now
+        addedAt = now
     }
 
     /// 类型化的封面传输状态；无法识别的持久化值返回 `nil`（损坏记录），由读取方显式跳过。
@@ -102,29 +95,17 @@ final class StoredDownloadWork {
         set { stateRawValue = newValue?.rawValue ?? stateRawValue }
     }
 
-    /// 写入聚合投影：状态、计数与排序分组一起更新，避免 `state` 与 `sortGroup` 各自漂移。
+    /// 写入聚合投影：只更新状态与计数。
     ///
-    /// 只有「从未完成变为完成」才把 `sortAt` 改写成完成时刻；之后补下章节回到未完成组时，
-    /// 仍用原来的入队时间恢复位置。
+    /// 列表顺序完全由 `addedAt` 决定，状态变化（含完成）不修改任何排序字段。
     func applyProjection(
         state: DownloadState,
         completedChapterCount: Int,
         chapterCount: Int,
-        now: Date,
     ) {
-        let wasCompleted = self.state == .completed
         self.state = state
         self.completedChapterCount = completedChapterCount
         self.chapterCount = chapterCount
-
-        if state == .completed {
-            if !wasCompleted {
-                sortGroup = 1
-                sortAt = now
-            }
-        } else {
-            sortGroup = 0
-        }
     }
 
     /// 作者（拆分自 `authorsText`）；set 重新连接写回，展示与写入方不必知道存储形态。

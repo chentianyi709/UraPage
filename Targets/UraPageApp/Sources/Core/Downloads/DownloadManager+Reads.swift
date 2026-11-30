@@ -3,7 +3,7 @@ import Foundation
 // MARK: - 读取
 
 extension DownloadManager {
-    /// 一页下载记录聚合：未完成组在前、已完成组在后；
+    /// 一页下载记录聚合：统一按 addedAt 倒序（最新添加在前），状态变化不改变位置；
     /// 运行中的作品用运行时快照替换持久化投影（排序规则见 `DownloadPersistence.summariesPage`）。
     ///
     /// `limit` 是目标条数：列表刷新按已加载窗口传入（至少 `summariesPageSize`），
