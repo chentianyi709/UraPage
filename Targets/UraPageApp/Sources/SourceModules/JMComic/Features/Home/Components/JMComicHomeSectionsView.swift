@@ -9,12 +9,12 @@ import SwiftUI
 /// 静态分区只显示文案。
 struct JMComicHomeSectionsView: View {
     /// 顶部随机推荐的数据阶段。
-    let randomState: InitialValueLoadState<[ComicListItem]>
+    let randomState: InitialValueLoadState<[JMComicListItem]>
 
     /// 服务端推广分区的数据阶段。
     let sectionsState: InitialValueLoadState<[JMComicHomeSection]>
 
-    let onSelectComic: (ComicListItem) -> Void
+    let onSelectComic: (JMComicListItem) -> Void
 
     /// 随机推荐加载失败后的就地重试。
     let onRetryRandom: () -> Void
@@ -59,7 +59,6 @@ struct JMComicHomeSectionsView: View {
                 items: comics,
                 emptyText: "暂无随机推荐",
                 onSelectComic: onSelectComic,
-                coverOverlay: { JMComicUpdateOverlay(item: $0) },
             )
 
         case let .failed(error):
@@ -95,7 +94,6 @@ struct JMComicHomeSectionsView: View {
             items: section.comics,
             emptyText: nil,
             onSelectComic: onSelectComic,
-            coverOverlay: { JMComicUpdateOverlay(item: $0) },
         ) {
             sectionHeader(section)
         }

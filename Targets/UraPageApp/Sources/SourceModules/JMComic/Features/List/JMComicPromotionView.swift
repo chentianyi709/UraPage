@@ -14,7 +14,6 @@ struct JMComicPromotionView: View {
             titleStyle: .inline,
             services: services,
             descriptor: { JMComicListPages.promotion(services: $0, sectionID: sectionID) },
-            coverOverlay: { JMComicUpdateOverlay(item: $0) },
         ) { item in
             shell.navigator.push(JMComicRoute.detail(item.identity))
         }

@@ -75,7 +75,7 @@ struct BikaServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendable {
     }
 
     /// 获取服务端当次生成的随机漫画。
-    func randomComics() async throws -> [ComicListItem] {
+    func randomComics() async throws -> [BikaListItem] {
         try await SourceServiceOperation.run(failureMessage: "随机漫画加载失败", category: "Bika.Home") {
             try await client.randomComics()
         }

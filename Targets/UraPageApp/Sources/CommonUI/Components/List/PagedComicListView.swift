@@ -21,29 +21,34 @@ struct ListText {
 /// `model` 由页面（生命周期 owner）在首次展示时创建并持有：页面重新出现时复用同一实例，
 /// 保留已加载数据与滚动位置；请求在模型自身的任务里执行，因此页面离开不会取消在途请求。
 /// 页面出现与查询变化都在这里按新查询驱动首屏加载（已加载完成时不重复请求）。
-/// 卡片封面叠层由页面注入（页面自己的标记或进度），这里只负责把它透传给每张卡片。
-struct PagedComicListView<Query: Equatable & Sendable, Cursor: Sendable, CoverOverlay: View>: View {
+/// 条目遵循 `ComicCardPresentable`，来源装饰随条目自动渲染；页面级叠层由页面注入并透传。
+struct PagedComicListView<
+    Item: ComicCardPresentable,
+    Query: Equatable & Sendable,
+    Cursor: Sendable,
+    CoverOverlay: View,
+>: View {
     /// 空态与失败文案。
     let text: ListText
 
     /// 分页模型；由页面创建并持有，查询变化时页面也会直接用它继续加载。
-    let model: ComicPagingModel<Query, Cursor>
+    let model: PagingModel<Item, Query, Cursor>
 
     /// 当前查询；筛选变化与“前提菜单”的数据都会更新它。
     let query: Query
 
     /// 点击卡片；由页面决定 push 目标。
-    let onSelect: (ComicListItem) -> Void
+    let onSelect: (Item) -> Void
 
     /// 每张卡片封面上的叠层。
-    let coverOverlay: (ComicListItem) -> CoverOverlay
+    let coverOverlay: (Item) -> CoverOverlay
 
     /// 不带封面叠层的列表（页面没有额外标记时）。
     init(
         text: ListText,
-        model: ComicPagingModel<Query, Cursor>,
+        model: PagingModel<Item, Query, Cursor>,
         query: Query,
-        onSelect: @escaping (ComicListItem) -> Void,
+        onSelect: @escaping (Item) -> Void,
     ) where CoverOverlay == EmptyView {
         self.init(
             text: text,
@@ -57,10 +62,10 @@ struct PagedComicListView<Query: Equatable & Sendable, Cursor: Sendable, CoverOv
     /// 页面自带封面叠层：叠层内容由页面决定，公共列表不认识它。
     init(
         text: ListText,
-        model: ComicPagingModel<Query, Cursor>,
+        model: PagingModel<Item, Query, Cursor>,
         query: Query,
-        onSelect: @escaping (ComicListItem) -> Void,
-        @ContentBuilder coverOverlay: @escaping (ComicListItem) -> CoverOverlay,
+        onSelect: @escaping (Item) -> Void,
+        @ContentBuilder coverOverlay: @escaping (Item) -> CoverOverlay,
     ) {
         self.text = text
         self.model = model

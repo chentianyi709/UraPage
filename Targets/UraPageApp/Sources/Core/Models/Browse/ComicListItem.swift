@@ -14,12 +14,6 @@ struct ComicListItem: Identifiable, Hashable, Sendable {
 
     let cover: ComicImageSource
 
-    /// 来源给出的最近更新时间；没有时间概念的来源为 `nil`。
-    ///
-    /// 公共层不解释它的语义，也不据此绘制任何东西，只在卡片叠层里把它原样交回页面
-    /// （页面自己的叠层决定显示什么，例如禁漫的「更新」标记）。
-    let updatedAt: Date?
-
     /// 使用完整漫画身份作为列表稳定标识。
     var id: ComicIdentity {
         identity
@@ -30,12 +24,10 @@ struct ComicListItem: Identifiable, Hashable, Sendable {
         title: String,
         subtitle: String?,
         cover: ComicImageSource,
-        updatedAt: Date? = nil,
     ) {
         self.identity = identity
         self.title = title
         self.subtitle = subtitle
         self.cover = cover
-        self.updatedAt = updatedAt
     }
 }

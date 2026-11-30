@@ -24,7 +24,7 @@ extension JMComicSourceClient {
     ///
     /// 服务端返回的是同一批近期作品的打乱顺序：反复请求只改变顺序，不换作品，
     /// 因此这里按单次请求的静态列表处理，不做去重；坏卡片只跳过自身。
-    func randomRecommendComics() async throws -> [ComicListItem] {
+    func randomRecommendComics() async throws -> [JMComicListItem] {
         let comics = try await read { state in
             try await state.session
                 .request("/random_recommend", method: .get)

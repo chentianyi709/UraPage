@@ -12,25 +12,30 @@ import SwiftUI
 /// 页面级状态与数据链在来源页面持有的 `SourceListPageModel`：切 Tab、被二级页覆盖时页面状态仍在，
 /// 链会继续跑完（回到页面即为已加载内容）；页面状态被销毁（二级页 pop、切源替换体验）时
 /// 立即取消在途请求。
-struct SourceListContent<Query: Hashable & Sendable, Cursor: Sendable, CoverOverlay: View>: View {
+struct SourceListContent<
+    Item: ComicCardPresentable,
+    Query: Hashable & Sendable,
+    Cursor: Sendable,
+    CoverOverlay: View,
+>: View {
     /// 来源安装的外部筛选请求（首页分区标题跳转等）；只应用一次、相同查询不重载。
     @Environment(\.sourceListFilterRequest) private var filterRequest
 
-    let model: SourceListPageModel<Query, Cursor>?
-    let onSelect: (ComicListItem) -> Void
+    let model: SourceListPageModel<Item, Query, Cursor>?
+    let onSelect: (Item) -> Void
 
     /// 该列表对应的可收藏书签；`nil` 时工具栏不出现收藏按钮。
     let bookmark: Bookmark?
 
     /// 卡片封面叠层；来源页面自己的标记由来源注入，这里只负责透传。
-    let coverOverlay: (ComicListItem) -> CoverOverlay
+    let coverOverlay: (Item) -> CoverOverlay
 
     /// 来源自带封面叠层的列表。
     init(
-        model: SourceListPageModel<Query, Cursor>?,
-        onSelect: @escaping (ComicListItem) -> Void,
+        model: SourceListPageModel<Item, Query, Cursor>?,
+        onSelect: @escaping (Item) -> Void,
         bookmark: Bookmark?,
-        @ContentBuilder coverOverlay: @escaping (ComicListItem) -> CoverOverlay,
+        @ContentBuilder coverOverlay: @escaping (Item) -> CoverOverlay,
     ) {
         self.model = model
         self.onSelect = onSelect
@@ -46,7 +51,7 @@ struct SourceListContent<Query: Hashable & Sendable, Cursor: Sendable, CoverOver
         }
     }
 
-    private func loadedContent(_ model: SourceListPageModel<Query, Cursor>) -> some View {
+    private func loadedContent(_ model: SourceListPageModel<Item, Query, Cursor>) -> some View {
         Group {
             if model.isWaitingForPrerequisiteMenu || model.isWaitingForFilterRequest(filterRequest) {
                 skeleton
@@ -82,7 +87,7 @@ struct SourceListContent<Query: Hashable & Sendable, Cursor: Sendable, CoverOver
     }
 
     /// 分页列表本体。
-    private func list(_ model: SourceListPageModel<Query, Cursor>) -> some View {
+    private func list(_ model: SourceListPageModel<Item, Query, Cursor>) -> some View {
         PagedComicListView(
             text: ListText(
                 emptyTitle: model.descriptor.emptyTitle,
@@ -103,7 +108,7 @@ struct SourceListContent<Query: Hashable & Sendable, Cursor: Sendable, CoverOver
     /// ② 写成两个相邻的 `ToolbarItem` —— iOS 26 仍会把相邻的工具栏项并成同一颗玻璃胶囊；
     /// ③ 两个 `ToolbarItem` 中间插一个 `ToolbarSpacer(.fixed)` —— 系统才会给各自的圆底和一段间距。
     @ContentBuilder
-    private func toolbarContent(_ model: SourceListPageModel<Query, Cursor>) -> some ToolbarContent {
+    private func toolbarContent(_ model: SourceListPageModel<Item, Query, Cursor>) -> some ToolbarContent {
         if let bookmark {
             ToolbarItem(placement: .topBarTrailing) {
                 ListMarkButton(bookmark: bookmark)
@@ -139,7 +144,7 @@ struct SourceListContent<Query: Hashable & Sendable, Cursor: Sendable, CoverOver
         isLoading: Bool,
         for menu: SourceToolbarMenu<Query>,
         at index: Int,
-        model: SourceListPageModel<Query, Cursor>,
+        model: SourceListPageModel<Item, Query, Cursor>,
     ) -> some View {
         SelectionMenu(
             items: items,
@@ -160,7 +165,7 @@ struct SourceListContent<Query: Hashable & Sendable, Cursor: Sendable, CoverOver
     private func retryButton(
         for menu: SourceToolbarMenu<Query>,
         at index: Int,
-        model: SourceListPageModel<Query, Cursor>,
+        model: SourceListPageModel<Item, Query, Cursor>,
     ) -> some View {
         Button {
             model.retryMenu(at: index)

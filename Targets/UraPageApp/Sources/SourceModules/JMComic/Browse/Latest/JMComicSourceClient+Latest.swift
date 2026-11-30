@@ -5,7 +5,7 @@ extension JMComicSourceClient {
     ///
     /// 末页判断使用**原始响应条数**（不是跳过坏卡片后的数量），否则一页中出现坏卡片
     /// 会被误判成最后一页（§10.4）；页内与跨页重复仍由公共分页模型统一去重。
-    func latest(page: Int) async throws -> ComicPageSlice<Int> {
+    func latest(page: Int) async throws -> PageSlice<JMComicListItem, Int> {
         let comics = try await read { state in
             try await state.session
                 .request(
@@ -25,6 +25,6 @@ extension JMComicSourceClient {
             hasMore: comics.count == JMComicConfiguration.Browse.latestPageSize,
         )
 
-        return ComicPageSlice(items: items, continuation: continuation)
+        return PageSlice(items: items, continuation: continuation)
     }
 }

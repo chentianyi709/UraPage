@@ -10,7 +10,7 @@ import Observation
 @Observable
 final class JMComicHomeModel {
     /// 顶部随机推荐的漫画。
-    let randomRecommendations: SourceValueLoadModel<[ComicListItem]>
+    let randomRecommendations: SourceValueLoadModel<[JMComicListItem]>
 
     /// 服务端推广分区。
     let sections: SourceValueLoadModel<[JMComicHomeSection]>

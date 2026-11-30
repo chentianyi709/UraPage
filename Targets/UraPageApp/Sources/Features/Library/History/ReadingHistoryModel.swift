@@ -6,6 +6,9 @@ struct ReadingHistoryCard: Identifiable, Equatable {
     let comic: ComicListItem
     let progressIdentity: ReadingProgressIdentity
 
+    /// 添加/最近一次更新这条阅读记录的时间，卡片右下角展示相对日期。
+    let updatedAt: Date
+
     var id: ReadingProgressIdentity {
         progressIdentity
     }
@@ -216,6 +219,7 @@ final class ReadingHistoryModel {
                 cover: item.comic.cover,
             ),
             progressIdentity: item.id,
+            updatedAt: item.progress.updatedAt,
         )
     }
 }

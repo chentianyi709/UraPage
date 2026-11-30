@@ -22,7 +22,7 @@ enum MenuSlotState: Equatable {
 /// `deinit` 取消在途请求；切 Tab、被二级页覆盖时页面状态仍在，链会继续跑完（回到页面即为已加载内容）。
 @MainActor
 @Observable
-final class SourceListPageModel<Query: Hashable & Sendable, Cursor: Sendable> {
+final class SourceListPageModel<Item: ComicCardPresentable, Query: Hashable & Sendable, Cursor: Sendable> {
     /// 当前查询；筛选选择与“前提菜单”的数据都会更新它。
     private(set) var query: Query
 
@@ -34,9 +34,9 @@ final class SourceListPageModel<Query: Hashable & Sendable, Cursor: Sendable> {
     private(set) var failedMenuErrors: [Int: SourceLoadDisplayError] = [:]
 
     /// 分页模型；页面状态销毁时一并释放（其在途首屏请求由自身 `deinit` 取消）。
-    let paging: ComicPagingModel<Query, Cursor>
+    let paging: PagingModel<Item, Query, Cursor>
 
-    @ObservationIgnored let descriptor: SourceListPageDescriptor<Query, Cursor>
+    @ObservationIgnored let descriptor: SourceListPageDescriptor<Item, Query, Cursor>
     @ObservationIgnored private var menuTasks: [Int: Task<Void, Never>] = [:]
 
     /// 首屏响应里顺带产出的筛选菜单项（按菜单 id）；声明 `.firstPage` 来源的菜单读它。
@@ -47,7 +47,7 @@ final class SourceListPageModel<Query: Hashable & Sendable, Cursor: Sendable> {
     /// 参与观察：应用后页面要重算“是否还在等筛选请求”，才能把列表放进视图树。
     private var appliedFilterToken: Int?
 
-    init(descriptor: SourceListPageDescriptor<Query, Cursor>) {
+    init(descriptor: SourceListPageDescriptor<Item, Query, Cursor>) {
         self.descriptor = descriptor
         query = descriptor.query
 
@@ -62,7 +62,7 @@ final class SourceListPageModel<Query: Hashable & Sendable, Cursor: Sendable> {
         // 分页执行器只拿列表切片；首屏顺带产出的菜单项在这里接住（筛选菜单属于本模型）。
         // 闭包捕获盒子而不是 `self`：初始化期还不能引用自身。
         let firstPageMenuItems = firstPageMenuItems
-        paging = ComicPagingModel { query, cursor in
+        paging = PagingModel<Item, Query, Cursor> { query, cursor in
             let load = try await descriptor.loadPage(query, cursor)
             // 与分页器复用同一个任务取消边界，旧查询不能回填当前菜单。
             try Task.checkCancellation()

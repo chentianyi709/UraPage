@@ -7,19 +7,20 @@ import SwiftUI
 /// 随机本子是两行横向卡片，最近更新是三列卡片并可续载；分区标题都没有箭头（本源首页没有跨页跳转语义）。
 struct BikaHomeContentView: View {
     /// 随机本子的数据阶段（加载完成时直接带卡片）。
-    let randomState: InitialValueLoadState<[ComicListItem]>
+    let randomState: InitialValueLoadState<[BikaListItem]>
 
     /// 最近更新的数据阶段。
     let recentlyUpdatedState: InitialLoadState<SourceLoadDisplayError>
 
     /// 最近更新已加载的卡片；未加载完成时为空。
-    let recentlyUpdatedComics: [ComicListItem]
+    let recentlyUpdatedComics: [BikaListItem]
 
     let isLoadingMore: Bool
     let canLoadMore: Bool
     let loadMoreErrorMessage: String?
 
-    let onSelectComic: (ComicListItem) -> Void
+    /// 两个分区条目类型不同，只回传统一身份；点击目标由页面决定。
+    let onSelectComic: (ComicIdentity) -> Void
 
     /// 分区加载失败后的就地重试（只重发失败的分区）。
     let onRetryFailedSection: () -> Void
@@ -56,7 +57,7 @@ struct BikaHomeContentView: View {
                 title: "随机本子",
                 items: comics,
                 emptyText: "暂无随机本子",
-                onSelectComic: onSelectComic,
+                onSelectComic: { onSelectComic($0.identity) },
             )
 
         case let .failed(error):
@@ -98,7 +99,7 @@ struct BikaHomeContentView: View {
                 ) {
                     ForEach(recentlyUpdatedComics) { comic in
                         ComicCardView(item: comic, itemWidth: itemWidth) { selected in
-                            onSelectComic(selected)
+                            onSelectComic(selected.identity)
                         }
                     }
                 }

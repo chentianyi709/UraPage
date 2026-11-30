@@ -32,7 +32,8 @@ enum ShenshiListPages {
     ///
     /// 分类树与列表来自同一份响应（`ShenshiLatestPage.categories`）：首屏解析时顺带产出菜单项，
     /// 菜单因此不再单独请求（列表默认取“全部”，不等待菜单）。
-    static func updates(services: ShenshiServices) -> SourceListPageDescriptor<UpdatesQuery, Int> {
+    static func updates(services: ShenshiServices)
+        -> SourceListPageDescriptor<ShenshiListItem, UpdatesQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无最新漫画",
             emptyMessage: "稍后再来看看",
@@ -69,7 +70,7 @@ enum ShenshiListPages {
     static func category(
         services: ShenshiServices,
         category: ShenshiLatestCategory,
-    ) -> SourceListPageDescriptor<ShenshiLatestCategory, Int> {
+    ) -> SourceListPageDescriptor<ShenshiListItem, ShenshiLatestCategory, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "该分类暂时没有可展示的作品",
@@ -86,7 +87,7 @@ enum ShenshiListPages {
     static func tag(
         services: ShenshiServices,
         tag: ShenshiComicTag,
-    ) -> SourceListPageDescriptor<ShenshiComicTag, Int> {
+    ) -> SourceListPageDescriptor<ShenshiListItem, ShenshiComicTag, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "该标签暂时没有可展示的作品",
@@ -103,7 +104,7 @@ enum ShenshiListPages {
     static func publisher(
         services: ShenshiServices,
         publisher: ShenshiComicPublisher,
-    ) -> SourceListPageDescriptor<ShenshiComicPublisher, String> {
+    ) -> SourceListPageDescriptor<ShenshiListItem, ShenshiComicPublisher, String> {
         SourceListPageDescriptor(
             emptyTitle: "暂无投稿",
             emptyMessage: "该作者暂时没有可展示的作品",
@@ -111,7 +112,7 @@ enum ShenshiListPages {
             query: publisher,
             loadPage: { publisher, cursor in
                 let page = try await services.publisherComics(publisher: publisher, cursor: cursor)
-                return ComicPageSlice(
+                return PageSlice(
                     items: page.items,
                     // 网页游标若指回已加载页，不能让预取持续请求同一批作品。
                     continuation: page.nextCursor
@@ -125,7 +126,8 @@ enum ShenshiListPages {
     ///
     /// 与更新页同形：分类树与列表来自同一份响应（`ShenshiRankingPage.categories`），
     /// 首屏解析时顺带产出分类菜单项，菜单不再单独请求；周期菜单仍是固定项。
-    static func ranking(services: ShenshiServices) -> SourceListPageDescriptor<RankingQuery, Int> {
+    static func ranking(services: ShenshiServices)
+        -> SourceListPageDescriptor<ShenshiListItem, RankingQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无排行内容",
             emptyMessage: "尝试切换周期或分类",
@@ -238,29 +240,29 @@ enum ShenshiListPages {
     // MARK: - 分页
 
     /// 「更新」响应的展示值与续载规则。
-    static func slice(of page: ShenshiLatestPage) -> ComicPageSlice<Int> {
+    static func slice(of page: ShenshiLatestPage) -> PageSlice<ShenshiListItem, Int> {
         slice(items: page.items, page: page.page, totalPages: page.totalPages)
     }
 
     /// 「标签」响应的展示值与续载规则。
-    static func slice(of page: ShenshiTagComicPage) -> ComicPageSlice<Int> {
+    static func slice(of page: ShenshiTagComicPage) -> PageSlice<ShenshiListItem, Int> {
         slice(items: page.items, page: page.page, totalPages: page.totalPages)
     }
 
     /// 「排行」响应的展示值与续载规则。
-    private static func slice(of page: ShenshiRankingPage) -> ComicPageSlice<Int> {
+    private static func slice(of page: ShenshiRankingPage) -> PageSlice<ShenshiListItem, Int> {
         slice(items: page.items, page: page.page, totalPages: page.totalPages)
     }
 
     /// 响应声明总页数时按总页数判断；没有总页数时按“本页是否有内容”续载。
     private static func slice(
-        items: [ComicListItem],
+        items: [ShenshiListItem],
         page: Int,
         totalPages: Int?,
-    ) -> ComicPageSlice<Int> {
+    ) -> PageSlice<ShenshiListItem, Int> {
         // 有总页数时按页数判断；没有总数时交给分页模型按本页是否产生新条目停止。
         let hasMore = totalPages.map { page < $0 } ?? true
-        return ComicPageSlice(
+        return PageSlice(
             items: items,
             continuation: .whileMakingProgress(cursor: page + 1, hasMore: hasMore),
         )

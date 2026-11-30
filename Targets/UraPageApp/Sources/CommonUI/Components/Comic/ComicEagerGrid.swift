@@ -3,10 +3,10 @@ import SwiftUI
 /// 不带滚动容器的三列漫画卡片网格；所有卡片一起参与父容器的布局动画。
 ///
 /// 调用方决定分区标题、空态和容器宽度；长列表应使用惰性的 `ComicGridContent`。
-struct ComicEagerGrid: View {
-    let comics: [ComicListItem]
+struct ComicEagerGrid<Item: ComicCardPresentable>: View {
+    let comics: [Item]
     let itemWidth: CGFloat
-    let onSelect: (ComicListItem) -> Void
+    let onSelect: (Item) -> Void
 
     var body: some View {
         Grid(

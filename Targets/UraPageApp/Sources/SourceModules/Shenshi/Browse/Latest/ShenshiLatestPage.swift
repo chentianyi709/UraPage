@@ -20,7 +20,7 @@ struct ShenshiLatestCategory: Codable, Identifiable, Hashable, Sendable {
 /// 保存绅士“最新”页面的一页漫画及当前响应能识别的分页信息。
 struct ShenshiLatestPage: Sendable {
     /// 当前页解析出的漫画列表。
-    let items: [ComicListItem]
+    let items: [ShenshiListItem]
 
     /// 当前响应对应的页码。
     let page: Int

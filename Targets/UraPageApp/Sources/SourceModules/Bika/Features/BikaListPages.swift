@@ -14,7 +14,8 @@ enum BikaListPages {
     ///
     /// 列表数据依赖分类菜单：分类接口拿到数据后才默认选中第一个分类并开始请求；
     /// 分类接口失败时分类菜单位置显示重试按钮，不退回其它列表。
-    static func categories(services: BikaServices) -> SourceListPageDescriptor<CategoryQuery, Int> {
+    static func categories(services: BikaServices)
+        -> SourceListPageDescriptor<BikaListItem, CategoryQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "尝试切换分类或排序",
@@ -48,7 +49,7 @@ enum BikaListPages {
         services: BikaServices,
         id: String,
         name: String,
-    ) -> SourceListPageDescriptor<UploaderQuery, Int> {
+    ) -> SourceListPageDescriptor<BikaListItem, UploaderQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "稍后再来看看",
@@ -75,7 +76,7 @@ enum BikaListPages {
     static func filtered(
         services: BikaServices,
         filter: BikaComicListFilter,
-    ) -> SourceListPageDescriptor<FilteredQuery, Int> {
+    ) -> SourceListPageDescriptor<BikaListItem, FilteredQuery, Int> {
         let emptyMessage = switch filter {
         case .category: "该分类暂时没有可展示的作品"
         case .tag: "该标签暂时没有可展示的作品"
@@ -120,9 +121,9 @@ enum BikaListPages {
         filter: BikaComicListFilter?,
         sort: BikaComicSort,
         cursor: Int?,
-    ) async throws -> ComicPageSlice<Int> {
+    ) async throws -> PageSlice<BikaListItem, Int> {
         let page = try await services.filteredComics(filter: filter, sort: sort, page: cursor ?? 1)
-        return ComicPageSlice(
+        return PageSlice(
             items: page.items,
             continuation: .whileMakingProgress(
                 cursor: page.page + 1,

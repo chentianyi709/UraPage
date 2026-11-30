@@ -14,15 +14,15 @@ final class ShenshiSearchModel {
     private(set) var query: String?
 
     /// 结果分页执行器；只在提交过关键词后由列表视图驱动加载。
-    let paging: ComicPagingModel<String, Int>
+    let paging: PagingModel<ShenshiListItem, String, Int>
 
     init(services: ShenshiServices) {
-        paging = ComicPagingModel { query, cursor in
+        paging = PagingModel<ShenshiListItem, String, Int> { query, cursor in
             let requestedPage = cursor ?? 1
             let items = try await services.searchComics(query: query, page: requestedPage)
 
             // 搜索响应没有总页数：按“本页是否产生新条目”续载（空页即尾页，与本源其它列表页一致）。
-            return ComicPageSlice(
+            return PageSlice(
                 items: items,
                 continuation: .whileMakingProgress(cursor: requestedPage + 1),
             )

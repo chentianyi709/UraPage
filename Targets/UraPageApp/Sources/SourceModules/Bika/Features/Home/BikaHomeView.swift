@@ -32,8 +32,8 @@ struct BikaHomeView: View {
                     isLoadingMore: model.recentlyUpdated.isLoadingMore,
                     canLoadMore: model.recentlyUpdated.canLoadMore,
                     loadMoreErrorMessage: model.recentlyUpdated.loadMoreError?.message,
-                    onSelectComic: { item in
-                        open(item)
+                    onSelectComic: { identity in
+                        open(identity)
                     },
                     onRetryFailedSection: {
                         model.retry()
@@ -59,7 +59,7 @@ struct BikaHomeView: View {
     }
 
     /// 点击卡片：push 本源漫画详情，跨来源转换由导航入口统一处理。
-    private func open(_ item: ComicListItem) {
-        shell.navigator.push(BikaRoute.detail(item.identity))
+    private func open(_ identity: ComicIdentity) {
+        shell.navigator.push(BikaRoute.detail(identity))
     }
 }

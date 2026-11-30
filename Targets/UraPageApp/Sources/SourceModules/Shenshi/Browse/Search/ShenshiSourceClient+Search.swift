@@ -3,7 +3,7 @@ import Foundation
 
 extension ShenshiSourceClient {
     /// 按移动网页表单协议请求指定关键词和页码的搜索结果。
-    func searchComics(query: String, page: Int) async throws -> [ComicListItem] {
+    func searchComics(query: String, page: Int) async throws -> [ShenshiListItem] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedQuery.isEmpty else {
             throw ShenshiAPIError.invalidArgument

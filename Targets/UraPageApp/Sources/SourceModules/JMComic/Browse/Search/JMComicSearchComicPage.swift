@@ -6,7 +6,7 @@ struct JMComicSearchComicPage: Sendable {
     let entries: [Entry]
 
     /// 不需要本地排序时使用的漫画值。
-    var comics: [ComicListItem] {
+    var comics: [JMComicListItem] {
         entries.map(\.comic)
     }
 
@@ -34,7 +34,7 @@ struct JMComicSearchComicPage: Sendable {
 
     /// 搜索结果条目保留 `adddate`，供页面聚合多页后实现源码的“最旧的”本地排序。
     struct Entry: Identifiable, Sendable {
-        let comic: ComicListItem
+        let comic: JMComicListItem
         let addedAt: String
 
         /// 跨页去重使用完整漫画身份，与其它列表保持一致。

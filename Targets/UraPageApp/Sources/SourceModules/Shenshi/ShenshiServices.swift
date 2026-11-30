@@ -103,7 +103,7 @@ struct ShenshiServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
     }
 
     /// 使用关键词和页码搜索漫画。
-    func searchComics(query: String, page: Int) async throws -> [ComicListItem] {
+    func searchComics(query: String, page: Int) async throws -> [ShenshiListItem] {
         try await SourceServiceOperation.run(
             failureMessage: "搜索结果加载失败，page=\(page)",
             category: "Shenshi.Search",

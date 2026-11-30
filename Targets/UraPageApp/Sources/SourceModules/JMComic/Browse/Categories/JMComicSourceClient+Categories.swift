@@ -27,7 +27,7 @@ extension JMComicSourceClient {
         category categorySlug: String,
         sort: JMComicSort,
         page: Int,
-    ) async throws -> [ComicListItem] {
+    ) async throws -> [JMComicListItem] {
         let categoryParameter = sourcePreferences.usesTraditionalCategoryParameter()
             ? categorySlug.convertedToTraditionalChinese()
             : categorySlug

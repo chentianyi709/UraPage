@@ -125,33 +125,29 @@ struct ComicGridContent<Item: Identifiable, CardContent: View>: View {
     }
 }
 
-extension ComicGridContent where Item == ComicListItem {
-    /// 普通漫画列表默认使用公共漫画卡片；组合身份列表提供自己的卡片构建方式。
+extension ComicGridContent where Item: ComicCardPresentable, CardContent == ComicCardView<Item, EmptyView> {
+    /// 普通漫画列表默认使用公共漫画卡片。
     init(
-        items: [ComicListItem],
-        onSelect: ((ComicListItem) -> Void)?,
+        items: [Item],
+        onSelect: ((Item) -> Void)?,
         isLoadingMore: Bool,
         canLoadMore: Bool,
         loadMoreErrorMessage: String?,
         onLoadMore: (@MainActor () -> Void)? = nil,
         onRetryLoadMore: (@MainActor () -> Void)? = nil,
-        @ContentBuilder cardContent: @escaping (
-            ComicListItem,
-            CGFloat,
-            ((ComicListItem) -> Void)?,
-        ) -> CardContent = { item, itemWidth, onSelect in
-            ComicCardView(item: item, itemWidth: itemWidth, onSelect: onSelect)
-        },
     ) {
-        // 直接赋值而不是委托：两个 init 的标签完全一致，`self.init` 会解析回本 init。
-        self.items = items
-        self.onSelect = onSelect
-        self.isLoadingMore = isLoadingMore
-        self.canLoadMore = canLoadMore
-        self.loadMoreErrorMessage = loadMoreErrorMessage
-        self.onLoadMore = onLoadMore
-        self.onRetryLoadMore = onRetryLoadMore
-        self.cardContent = cardContent
+        self.init(
+            items: items,
+            onSelect: onSelect,
+            isLoadingMore: isLoadingMore,
+            canLoadMore: canLoadMore,
+            loadMoreErrorMessage: loadMoreErrorMessage,
+            onLoadMore: onLoadMore,
+            onRetryLoadMore: onRetryLoadMore,
+            cardContent: { item, itemWidth, onSelect in
+                ComicCardView(item: item, itemWidth: itemWidth, onSelect: onSelect)
+            },
+        )
     }
 }
 

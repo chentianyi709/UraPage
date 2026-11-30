@@ -27,7 +27,7 @@ final class BikaSearchModel {
     let categoriesCatalog: SourceValueLoadModel<[BikaComicCategory]>
 
     /// 结果分页执行器；只在提交过关键词后由列表视图驱动加载。
-    let paging: ComicPagingModel<BikaSearchQuery, Int>
+    let paging: PagingModel<BikaListItem, BikaSearchQuery, Int>
 
     /// 当前是否限定了搜索分类（筛选按钮据此显示选中态）。
     var hasCategoryFilter: Bool {
@@ -43,7 +43,7 @@ final class BikaSearchModel {
         }
 
         // 服务端返回总页数，用它判断是否还有下一页；页码从 1 开始。
-        paging = ComicPagingModel { query, cursor in
+        paging = PagingModel<BikaListItem, BikaSearchQuery, Int> { query, cursor in
             let page = try await services.searchComics(
                 query: query.keyword,
                 sort: query.sort,
@@ -51,7 +51,7 @@ final class BikaSearchModel {
                 page: cursor ?? 1,
             )
 
-            return ComicPageSlice(
+            return PageSlice(
                 items: page.items,
                 continuation: .whileMakingProgress(
                     cursor: page.page + 1,

@@ -6,6 +6,15 @@ func makeBikaComicListItem(from comic: BikaComicListItemDTO) -> ComicListItem? {
     makeBikaComicListItem(id: comic.id, title: comic.title, author: comic.author, thumb: comic.thumb)
 }
 
+/// `/comics` 列表专用：公共卡片投影 + 本源完结状态，供封面「已完成」标签使用。
+func makeBikaListItem(from comic: BikaComicListItemDTO) -> BikaListItem? {
+    guard let card = makeBikaComicListItem(from: comic) else {
+        return nil
+    }
+
+    return BikaListItem(card: card, isFinished: comic.finished)
+}
+
 /// 个性化服务只给作品 ID；用已取得的详情响应构造同款卡片。
 func makeBikaComicListItem(from comic: BikaComicDetailDTO) -> ComicListItem? {
     makeBikaComicListItem(id: comic.id, title: comic.title, author: comic.author, thumb: comic.thumb)

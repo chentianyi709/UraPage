@@ -80,7 +80,7 @@ struct JMComicServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
     }
 
     /// 获取首页顶部的随机推荐漫画。
-    func randomRecommendComics() async throws -> [ComicListItem] {
+    func randomRecommendComics() async throws -> [JMComicListItem] {
         try await SourceServiceOperation.run(failureMessage: "随机推荐加载失败", category: "JM.Home") {
             try await client.randomRecommendComics()
         }
@@ -100,7 +100,7 @@ struct JMComicServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
     }
 
     /// 获取禁漫指定页的最新漫画，并给出下一页规则。
-    func latest(page: Int = 0) async throws -> ComicPageSlice<Int> {
+    func latest(page: Int = 0) async throws -> PageSlice<JMComicListItem, Int> {
         try await SourceServiceOperation.run(failureMessage: "最新页加载失败，page=\(page)", category: "JM.Latest") {
             try await client.latest(page: page)
         }
@@ -132,7 +132,7 @@ struct JMComicServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
         category: JMComicCategorySelection,
         sort: JMComicSort,
         page: Int,
-    ) async throws -> [ComicListItem] {
+    ) async throws -> [JMComicListItem] {
         try await SourceServiceOperation.run(
             failureMessage: "分类结果加载失败，sort=\(sort.rawValue)，page=\(page)",
             category: "JM.Categories",

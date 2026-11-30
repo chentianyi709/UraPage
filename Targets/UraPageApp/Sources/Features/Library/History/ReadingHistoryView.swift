@@ -111,13 +111,15 @@ struct ReadingHistoryView: View {
             itemWidth: itemWidth,
             onSelect: onSelect.map { select in { _ in select(item) } },
         ) {
-            ZStack(alignment: .topLeading) {
+            ZStack {
                 if let sourceLogo {
                     SourceLogoView(sourceLogo, size: 14)
                         .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
+
+                ComicCoverDateText(date: item.updatedAt)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .allowsHitTesting(false)
         }
         .comicCardContextMenu(

@@ -13,21 +13,21 @@ final class BikaHomeModel {
     struct LatestQuery: Hashable, Sendable {}
 
     /// 随机本子的一次性加载（单批、不分页）；与最近更新各自加载。
-    let randomComics: SourceValueLoadModel<[ComicListItem]>
+    let randomComics: SourceValueLoadModel<[BikaListItem]>
 
     /// 最近更新的分页执行器；首屏、续载、重试与跨页去重都由公共实现承担。
-    let recentlyUpdated: ComicPagingModel<LatestQuery, Int>
+    let recentlyUpdated: PagingModel<BikaListItem, LatestQuery, Int>
 
     init(services: BikaServices) {
         randomComics = SourceValueLoadModel(logCategory: "Bika.Home") {
             try await services.randomComics()
         }
 
-        recentlyUpdated = ComicPagingModel(loadPage: { _, cursor in
+        recentlyUpdated = PagingModel<BikaListItem, LatestQuery, Int>(loadPage: { _, cursor in
             // 哔咔返回总页数，用它判断是否还有下一页；页码从 1 开始。
             let page = try await services.recentlyUpdatedComics(page: cursor ?? 1)
 
-            return ComicPageSlice(
+            return PageSlice(
                 items: page.items,
                 continuation: .whileMakingProgress(
                     cursor: page.page + 1,

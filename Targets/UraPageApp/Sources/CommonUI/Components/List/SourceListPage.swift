@@ -11,26 +11,27 @@ enum SourceListTitleStyle {
 /// 来源只提供标题、描述工厂和卡片点击动作；筛选菜单、骨架、失败态与分页都由
 /// `SourceListContent` / `SourceListPageModel` 承担。页面状态在首次展示时创建，
 /// 切 Tab 或被二级页覆盖时保持；页面被销毁时随视图释放。
-/// 卡片封面叠层由来源注入（例如禁漫的「更新」标记），外壳不认识叠层内容。
+/// 条目遵循 `ComicCardPresentable`，来源封面装饰随条目自动渲染；页面级叠层仍可按需注入。
 struct SourceListPage<
+    Item: ComicCardPresentable,
     Services,
     Query: Hashable & Sendable,
     Cursor: Sendable,
     CoverOverlay: View,
 >: View {
-    @State private var model: SourceListPageModel<Query, Cursor>?
+    @State private var model: SourceListPageModel<Item, Query, Cursor>?
 
     let services: Services
     let title: (Query?) -> String
     let titleStyle: SourceListTitleStyle
-    let makeDescriptor: (Services) -> SourceListPageDescriptor<Query, Cursor>
-    let onSelect: (ComicListItem) -> Void
+    let makeDescriptor: (Services) -> SourceListPageDescriptor<Item, Query, Cursor>
+    let onSelect: (Item) -> Void
 
     /// 该页面代表的可收藏书签（标签／作者／分类）；`nil` 时工具栏不出现收藏按钮。
     let bookmark: Bookmark?
 
     /// 每张卡片封面上的叠层。
-    let coverOverlay: (ComicListItem) -> CoverOverlay
+    let coverOverlay: (Item) -> CoverOverlay
 
     /// 固定标题，卡片不带叠层。
     init(
@@ -38,8 +39,8 @@ struct SourceListPage<
         titleStyle: SourceListTitleStyle = .inlineLarge,
         services: Services,
         bookmark: Bookmark? = nil,
-        descriptor: @escaping (Services) -> SourceListPageDescriptor<Query, Cursor>,
-        onSelect: @escaping (ComicListItem) -> Void,
+        descriptor: @escaping (Services) -> SourceListPageDescriptor<Item, Query, Cursor>,
+        onSelect: @escaping (Item) -> Void,
     ) where CoverOverlay == EmptyView {
         self.init(
             title: title,
@@ -58,9 +59,9 @@ struct SourceListPage<
         titleStyle: SourceListTitleStyle = .inlineLarge,
         services: Services,
         bookmark: Bookmark? = nil,
-        descriptor: @escaping (Services) -> SourceListPageDescriptor<Query, Cursor>,
-        @ContentBuilder coverOverlay: @escaping (ComicListItem) -> CoverOverlay,
-        onSelect: @escaping (ComicListItem) -> Void,
+        descriptor: @escaping (Services) -> SourceListPageDescriptor<Item, Query, Cursor>,
+        @ContentBuilder coverOverlay: @escaping (Item) -> CoverOverlay,
+        onSelect: @escaping (Item) -> Void,
     ) {
         self.services = services
         self.title = { _ in title }
@@ -76,9 +77,9 @@ struct SourceListPage<
         titleStyle: SourceListTitleStyle = .inlineLarge,
         services: Services,
         bookmark: Bookmark? = nil,
-        descriptor: @escaping (Services) -> SourceListPageDescriptor<Query, Cursor>,
+        descriptor: @escaping (Services) -> SourceListPageDescriptor<Item, Query, Cursor>,
         title: @escaping (Query?) -> String,
-        onSelect: @escaping (ComicListItem) -> Void,
+        onSelect: @escaping (Item) -> Void,
     ) where CoverOverlay == EmptyView {
         self.init(
             titleStyle: titleStyle,
@@ -96,10 +97,10 @@ struct SourceListPage<
         titleStyle: SourceListTitleStyle = .inlineLarge,
         services: Services,
         bookmark: Bookmark? = nil,
-        descriptor: @escaping (Services) -> SourceListPageDescriptor<Query, Cursor>,
+        descriptor: @escaping (Services) -> SourceListPageDescriptor<Item, Query, Cursor>,
         title: @escaping (Query?) -> String,
-        @ContentBuilder coverOverlay: @escaping (ComicListItem) -> CoverOverlay,
-        onSelect: @escaping (ComicListItem) -> Void,
+        @ContentBuilder coverOverlay: @escaping (Item) -> CoverOverlay,
+        onSelect: @escaping (Item) -> Void,
     ) {
         self.services = services
         self.title = title

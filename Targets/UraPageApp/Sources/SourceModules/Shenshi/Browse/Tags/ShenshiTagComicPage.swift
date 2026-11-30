@@ -1,7 +1,7 @@
 /// 保存绅士标签列表的一页漫画及网页声明的分页信息。
 struct ShenshiTagComicPage: Sendable {
     /// 当前页解析出的漫画列表。
-    let items: [ComicListItem]
+    let items: [ShenshiListItem]
 
     /// 当前响应对应的页码。
     let page: Int
