@@ -1,28 +1,29 @@
 import SwiftUI
 
-/// 单个漫画卡片：封面 + 标题 + 可选副标题。
+/// 单个漫画卡片：封面 + 标题 + 可选副标题 + 来源封面装饰。
 ///
-/// 只展示 `ComicListItem`：封面按 `ComicImageSource` 区分远程与已下载，
-/// 不判断来源，也不读取 Host、Setting 或网络。点击行为由上层网格回调决定。
+/// 条目只遵循 `ComicCardPresentable`：公共层用 `card` 画封面与文字、用
+/// `makeCoverDecoration()` 渲染来源自有装饰；不判断来源，也不读取 Host、Setting 或网络。
+/// 点击行为由上层网格回调决定。
 /// 是否显示副标题由环境里的 `\.hidesComicCardSubtitles` 决定（用户设置经 App 根注入）。
-struct ComicCardView<CoverOverlay: View>: View {
+struct ComicCardView<Item: ComicCardPresentable, CoverOverlay: View>: View {
     @Environment(\.hidesComicCardSubtitles) private var hidesSubtitle
 
-    let item: ComicListItem
+    let item: Item
 
     /// 网格算出的卡片宽度；封面高度与骨架屏都由它推导。
     let itemWidth: CGFloat
 
     /// 点击卡片；为空时不安装按钮。
-    let onSelect: ((ComicListItem) -> Void)?
+    let onSelect: ((Item) -> Void)?
 
     private let coverOverlay: CoverOverlay
 
     /// 叠层只覆盖封面，不参与卡片尺寸计算；可传入标记、进度或独立交互控件。
     init(
-        item: ComicListItem,
+        item: Item,
         itemWidth: CGFloat,
-        onSelect: ((ComicListItem) -> Void)?,
+        onSelect: ((Item) -> Void)?,
         @ContentBuilder coverOverlay: () -> CoverOverlay,
     ) {
         self.item = item
@@ -35,16 +36,25 @@ struct ComicCardView<CoverOverlay: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             cover
                 // 放在封面按钮外，避免调用方的交互控件嵌套在 Button label 中。
-                .overlay { coverOverlay }
-                .accessibilityLabel(item.title)
+                // 来源装饰在底层（只展示、不拦截点击），页面级叠层在最上层。
+                .overlay {
+                    ZStack {
+                        item.makeCoverDecoration()
+                            .allowsHitTesting(false)
 
-            Text(item.title)
+                        coverOverlay
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: ComicGridMetrics.coverCornerRadius))
+                }
+                .accessibilityLabel(item.card.title)
+
+            Text(item.card.title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(showsSubtitle ? 1 : 2, reservesSpace: !showsSubtitle)
                 .padding(.top, 6)
 
-            if showsSubtitle, let subtitle = item.subtitle {
+            if showsSubtitle, let subtitle = item.card.subtitle {
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(Color.textSecondary)
@@ -57,7 +67,7 @@ struct ComicCardView<CoverOverlay: View>: View {
 
     /// 是否显示副标题：用户选择隐藏时只显示标题，标题固定两行（与旧项目一致）。
     private var showsSubtitle: Bool {
-        !hidesSubtitle && item.subtitle != nil
+        !hidesSubtitle && item.card.subtitle != nil
     }
 
     /// 封面容器：固定宽高比占位，阴影只挂在背景 Shape 上。
@@ -85,7 +95,7 @@ struct ComicCardView<CoverOverlay: View>: View {
 
     private var coverContent: some View {
         ComicCoverView(
-            source: item.cover,
+            source: item.card.cover,
             targetSize: CGSize(
                 width: itemWidth,
                 height: ComicGridMetrics.coverHeight(forItemWidth: itemWidth),
@@ -96,7 +106,7 @@ struct ComicCardView<CoverOverlay: View>: View {
 
 extension ComicCardView where CoverOverlay == EmptyView {
     /// 普通卡片无需提供叠层，保留原有点击闭包的调用方式。
-    init(item: ComicListItem, itemWidth: CGFloat, onSelect: ((ComicListItem) -> Void)?) {
+    init(item: Item, itemWidth: CGFloat, onSelect: ((Item) -> Void)?) {
         self.init(item: item, itemWidth: itemWidth, onSelect: onSelect) {
             EmptyView()
         }
@@ -181,12 +191,12 @@ private struct ComicCardContextMenuModifier<MenuItems: View>: ViewModifier {
 extension View {
     /// 给漫画卡片安装长按菜单，并自动为封面预览重建图片环境。
     func comicCardContextMenu(
-        item: ComicListItem,
+        item: some ComicCardPresentable,
         containerSize: CGSize,
         @ContentBuilder menuItems: @escaping () -> some View,
     ) -> some View {
         modifier(ComicCardContextMenuModifier(
-            item: item,
+            item: item.card,
             containerSize: containerSize,
             menuItems: menuItems,
         ))

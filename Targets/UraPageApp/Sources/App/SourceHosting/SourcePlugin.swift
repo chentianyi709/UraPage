@@ -3,21 +3,21 @@ import SwiftUI
 /// 一个来源在 App 内的完整注册单元（§19.5）。
 ///
 /// 字段全部必填：漏接来源在装配/启动校验处暴露，不做兜底。宿主只按 `sourceID` 查表，
-/// 不做来源 `switch`；各来源的具体 `Experience`/`Root` 类型只在初始化时出现一次，
+/// 不做来源 `switch`；各来源的具体 `Root`/`Destination`/`SettingsSheet` 类型只在初始化时出现一次，
 /// typed `Route` 的解包与页面构建都由来源 Module 自己完成。
 @MainActor
 struct SourcePlugin {
     /// 来源展示信息与固定 Tab 定义。
     let descriptor: SourceDescriptor
 
-    /// 该来源首次激活时展示的 Tab；`SourceTab` 的来源分派点由来源自己声明。
+    /// 该来源首次激活时展示的 Tab；由来源 Tab 枚举的第一个 case 提供。
     let defaultTab: SourceTab
 
     /// Module 所用 Services 的公共能力视图；不重建 Client，也不包含 UI 状态。
     let runtime: any ComicSourceRuntime
 
-    /// 用本次激活的导航与资源构建该来源体验。
-    private let buildExperience: (SourceNavigationState, ExperienceResources) -> ActiveSourceExperience
+    /// 为一次激活的体验对象构建本源根视图。
+    private let buildRoot: (SourceExperience) -> AnyView
 
     /// 构建本源 route 的页面；typed route 的解包失败属于装配错误。
     private let buildDestination: (AnySourceRoute) -> AnyView
@@ -40,15 +40,8 @@ struct SourcePlugin {
         descriptor = module.descriptor
         runtime = module.services
         self.defaultTab = defaultTab
-        buildExperience = { navigation, resources in
-            let experience = module.makeExperience(navigation: navigation, resources: resources)
-            return ActiveSourceExperience(
-                sourceID: module.descriptor.sourceID,
-                state: experience,
-                navigation: navigation,
-                // 调用协议的公共边界，统一安装 Services、展示信息与图片工作域。
-                root: AnyView(module.root(experience: experience)),
-            )
+        buildRoot = { experience in
+            AnyView(module.root(experience: experience))
         }
         buildDestination = { route in
             module.destination(for: route)
@@ -68,12 +61,9 @@ struct SourcePlugin {
         }
     }
 
-    /// 构建一次激活的体验（内部完成资源创建与根视图类型擦除）。
-    func makeExperience(
-        navigation: SourceNavigationState,
-        resources: ExperienceResources,
-    ) -> ActiveSourceExperience {
-        buildExperience(navigation, resources)
+    /// 用宿主创建的体验对象构建本源根视图。
+    func makeRoot(experience: SourceExperience) -> AnyView {
+        buildRoot(experience)
     }
 
     /// 构建本源 route 的页面。

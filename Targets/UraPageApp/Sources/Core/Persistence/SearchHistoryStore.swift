@@ -2,14 +2,14 @@ import Foundation
 
 /// 搜索历史的进程级唯一入口：按来源隔离，持久化在独立 SwiftData executor 上。
 actor SearchHistoryStore {
-    private var persistenceTask: Task<SearchHistoryPersistence, any Error>?
+    private let persistenceLoader = PersistenceLoader { try await SearchHistoryPersistence.makeDefault() }
 
     /// 两个分区的权威快照：一次读取得到，避免两个分区来自不同时间点。
     func snapshot(for sourceID: ComicSourceID) async throws -> SearchHistorySnapshot {
         try await persistence().snapshot(for: sourceID)
     }
 
-    /// 记录一次搜索并返回更新后的快照；关键词的整理与空值判断由调用方（`SearchHistoryViewModel`）负责。
+    /// 记录一次搜索并返回更新后的快照；关键词的整理与空值判断由调用方（`SearchHistoryModel`）负责。
     func record(sourceID: ComicSourceID, query: String) async throws -> SearchHistorySnapshot {
         try await persistence().record(sourceID: sourceID, query: query)
     }
@@ -39,18 +39,6 @@ actor SearchHistoryStore {
     }
 
     private func persistence() async throws -> SearchHistoryPersistence {
-        if let persistenceTask {
-            return try await persistenceTask.value
-        }
-        let task = Task {
-            try await SearchHistoryPersistence.makeDefault()
-        }
-        persistenceTask = task
-        do {
-            return try await task.value
-        } catch {
-            persistenceTask = nil
-            throw error
-        }
+        try await persistenceLoader.value()
     }
 }

@@ -6,7 +6,7 @@ struct ReadingHistoryView: View {
     @Environment(\.readingHistoryStore) private var store
     @Environment(\.sourceRuntimeCatalog) private var catalog
 
-    @State private var model: ReadingHistoryViewModel?
+    @State private var model: ReadingHistoryModel?
     @State private var imageServices: [ComicSourceID: any ComicImageService] = [:]
     @State private var pendingDelete: ReadingHistoryCard?
     @State private var gridContainerSize: CGSize = .zero
@@ -39,7 +39,7 @@ struct ReadingHistoryView: View {
                 imageServices = Dictionary(uniqueKeysWithValues: ComicSourceID.allCases.map {
                     ($0, catalog.runtime(for: $0).makeBrowsingImages())
                 })
-                model = ReadingHistoryViewModel(
+                model = ReadingHistoryModel(
                     store: store,
                     sourceNames: Dictionary(uniqueKeysWithValues: shell.sourceDescriptors.map {
                         ($0.sourceID, $0.displayName)
@@ -71,7 +71,7 @@ struct ReadingHistoryView: View {
         }
     }
 
-    private func historyGrid(_ model: ReadingHistoryViewModel) -> some View {
+    private func historyGrid(_ model: ReadingHistoryModel) -> some View {
         let descriptors = Dictionary(uniqueKeysWithValues: shell.sourceDescriptors.map {
             ($0.sourceID, $0)
         })
@@ -111,13 +111,15 @@ struct ReadingHistoryView: View {
             itemWidth: itemWidth,
             onSelect: onSelect.map { select in { _ in select(item) } },
         ) {
-            ZStack(alignment: .topLeading) {
+            ZStack {
                 if let sourceLogo {
                     SourceLogoView(sourceLogo, size: 14)
                         .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
+
+                ComicCoverDateText(date: item.updatedAt)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .allowsHitTesting(false)
         }
         .comicCardContextMenu(

@@ -14,7 +14,7 @@ struct ShenshiSearchView: View {
     @State private var model: ShenshiSearchModel?
 
     /// 本源搜索历史（与其它来源分开）。
-    @State private var history: SearchHistoryViewModel?
+    @State private var searchHistory: SearchHistorySupport?
 
     var body: some View {
         SourceSearchPage(
@@ -27,7 +27,7 @@ struct ShenshiSearchView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {}
             },
             idle: {
-                if let history, !history.isEmpty {
+                if let history = searchHistory?.model, !history.isEmpty {
                     ScrollView {
                         SearchHistorySection(history: history, onSelect: runSearch)
                             .padding(16)
@@ -44,10 +44,12 @@ struct ShenshiSearchView: View {
             results: {
                 if let model, let query = model.query {
                     PagedComicListView(
-                        emptyTitle: "暂无搜索结果",
-                        emptyMessage: "换个关键词试试",
-                        emptyIllustration: .search,
-                        failureTitle: "搜索失败",
+                        text: ListText(
+                            emptyTitle: "暂无搜索结果",
+                            emptyMessage: "换个关键词试试",
+                            emptyIllustration: .search,
+                            failureTitle: "搜索失败",
+                        ),
                         model: model.paging,
                         query: query,
                         onSelect: open,
@@ -57,7 +59,7 @@ struct ShenshiSearchView: View {
         )
         .task {
             prepareModelIfNeeded()
-            await prepareHistoryIfNeeded()
+            await prepareSearchHistory()
         }
     }
 
@@ -76,19 +78,16 @@ struct ShenshiSearchView: View {
 
     /// 记录刚提交的关键词（空串由 store 忽略）；提交后 `searchText` 已是整理后的关键词。
     private func recordCurrentQuery() {
-        guard let history else { return }
-
-        let query = model?.searchText ?? ""
-        Task { await history.record(query) }
+        searchHistory?.record(model?.searchText ?? "")
     }
 
     /// 首次展示时创建本源搜索历史并读取。
-    private func prepareHistoryIfNeeded() async {
-        if history == nil {
-            history = SearchHistoryViewModel(store: historyStore, sourceID: descriptor.sourceID)
+    private func prepareSearchHistory() async {
+        if searchHistory == nil {
+            searchHistory = SearchHistorySupport(store: historyStore, sourceID: descriptor.sourceID)
         }
 
-        await history?.load()
+        await searchHistory?.prepare()
     }
 
     /// 搜索框文本双向绑定：状态 owner 在首次展示时创建，因此不直接取 `$model`。
@@ -109,7 +108,7 @@ struct ShenshiSearchView: View {
     }
 
     /// 点结果卡片：push 本源漫画详情，跨来源转换由导航入口统一处理。
-    private func open(_ item: ComicListItem) {
+    private func open(_ item: ShenshiListItem) {
         shell.navigator.push(ShenshiRoute.detail(item.identity))
     }
 }

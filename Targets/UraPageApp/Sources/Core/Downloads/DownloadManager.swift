@@ -29,36 +29,13 @@ actor DownloadManager {
     /// 下载记录列表页大小；列表刷新的「至少一页」与触底续载都以它为准，页大小只在这里定义。
     nonisolated static let summariesPageSize = 30
 
-    private var persistenceTask: Task<DownloadPersistence, any Error>?
+    private let persistenceLoader = PersistenceLoader { try await DownloadPersistence.makeDefault() }
 
-    /// 用户暂停意图；暂停时插入，继续／重试时移除。用于阻止被暂停的作品被重新调度。
-    var pausedWorks: Set<ComicIdentity> = []
-    /// 正在执行用户删除的作品；期间拒绝新的入队与暂停／继续／重试，避免删除过程中被重新调度。
-    var removingWorks: Set<ComicIdentity> = []
-    /// 正在写入入队事务的作品及重叠入队次数；删除／清空必须等全部入队收尾，
-    /// 避免删除完成后入队又写回记录。
-    var enqueuingWorks: [ComicIdentity: Int] = [:]
-    /// 正在删除无法读取的下载记录或无记录资产；期间拒绝新入队，避免新作品记录写入与
-    /// 资产目录创建的间隙被当作孤立资产，或旧资产删除误伤刚开始的新下载。
-    var isCleaningDownloadStorage = false
-    /// 正在清除全部下载；期间拒绝新入队与启动，避免清空过程中把记录重新写回来。
-    var isRemovingAll = false
-    /// 正在启动、尚未登记进 `activeRuns` 的作品，避免并发重复启动。
-    var startingWorks: Set<ComicIdentity> = []
-    /// 等待启动收尾的删除／清空操作；启动的 `defer` 统一唤醒，避免删除与启动交错。
-    var startingWaiters: [ComicIdentity: [CheckedContinuation<Void, Never>]] = [:]
-    /// 每个运行中作品的控制句柄；暂停或 Host 切换时置停止标记，让协作式循环尽快停止。
-    var runControls: [ComicIdentity: RunControl] = [:]
-    var activeRuns: [ComicIdentity: RunState] = [:]
-    /// 每个作品的封面任务；与作品调度相互独立（入队即启动、不受每来源作品名额限制）。
-    var coverRuns: [ComicIdentity: CoverRunState] = [:]
-    var activeCounts: [ComicSourceID: Int] = [:]
-    var pendingRuns: [ComicIdentity] = []
-    var runtimes: [ComicIdentity: WorkRuntime] = [:]
-    /// 正在等待旧 run 收尾的 Host 重启作品；期间禁止启动新 run，避免新旧任务交错。
-    var hostRestartingWorks: Set<ComicIdentity> = []
-    /// 每个来源的 Host 代次；页传输按代次隔离旧线路上的在途请求。
-    var hostGenerations: [ComicSourceID: UInt64] = [:]
+    /// 入队 / 删除 / 清空 / 存储清理的互斥门。
+    var removalGate = RemovalGate()
+
+    /// 运行态登记（暂停/排队/启动名额/运行句柄/计数等分批迁入）。
+    var runRegistry = RunRegistry()
     /// 每个来源的 Host 事件订阅任务；进程生命周期内常驻。
     var hostObservationTasks: [Task<Void, Never>] = []
     var changeContinuations: [UUID: AsyncStream<DownloadChange>.Continuation] = [:]
@@ -103,33 +80,13 @@ actor DownloadManager {
     func enqueue(_ requests: [DownloadChapterRequest]) async -> Bool {
         guard !requests.isEmpty else { return true }
 
-        // 清除全部下载或清理下载存储期间不接受新章节，避免清理判定与记录／资产写入交错。
-        guard !isRemovingAll, !isCleaningDownloadStorage else { return false }
-
-        // 正在删除的作品不再接受新章节，避免删除过程中把记录或资产重新写回来。
-        // 只要混入被删除的作品就整单拒绝：部分成功会让调用方误以为全部章节都已入队。
-        guard requests.allSatisfy({ !removingWorks.contains($0.identity.comic) }) else {
-            return false
-        }
-
-        // 入队事务与删除互斥：写库期间登记作品，删除／清空看到后拒绝并发操作，
-        // 避免删除先完成、入队随后又把作品记录写回来。重叠入队按次数计数，
-        // 先结束的入队不能提前移除另一个入队的保护。
+        // 清除全部下载或清理下载存储期间不接受新章节；正在删除的作品整单拒绝
+        // （部分成功会让调用方误以为全部章节都已入队）。入队事务登记在门禁内，
+        // 写库期间删除／清空看到后拒绝并发操作，重叠入队按次数计数。
         let acceptedComics = Set(requests.map(\.identity.comic))
-        for comic in acceptedComics {
-            enqueuingWorks[comic, default: 0] += 1
-        }
-        defer {
-            for comic in acceptedComics {
-                guard let remaining = enqueuingWorks[comic] else { continue }
+        guard removalGate.beginEnqueue(acceptedComics) else { return false }
 
-                if remaining <= 1 {
-                    enqueuingWorks[comic] = nil
-                } else {
-                    enqueuingWorks[comic] = remaining - 1
-                }
-            }
-        }
+        defer { removalGate.endEnqueue(acceptedComics) }
 
         do {
             try await persistence().upsert(requests: requests, now: Date())
@@ -141,6 +98,10 @@ actor DownloadManager {
             return false
         }
         publishStructural()
+        AppLogger.info(
+            "下载入队完成，作品=\(acceptedComics.count)，章节=\(requests.count)",
+            category: "App.Download",
+        )
         for comic in acceptedComics {
             // 入队追加了章节行；已有运行时（或正在启动）的作品把计数缓存对齐到新投影。
             await refreshRuntimeCounts(for: comic)
@@ -196,17 +157,387 @@ actor DownloadManager {
     // MARK: - 辅助
 
     func persistence() async throws -> DownloadPersistence {
-        if let persistenceTask {
-            return try await persistenceTask.value
+        try await persistenceLoader.value()
+    }
+
+    // MARK: - 入队 / 删除 / 清空门禁
+
+    /// 入队、删除、清空与存储清理的互斥门。
+    ///
+    /// 这四个状态会互相阻塞：删除/清空期间拒绝新入队，入队未收尾时拒绝删除/清空；
+    /// 扩展文件只调用本类型的方法，不再各自组合集合判断。
+    struct RemovalGate {
+        /// 开始删除一个作品的结果；`Removal` 据此给出区分文案。
+        enum RemoveStart {
+            case started
+            case enqueuingInProgress
+            case operationInProgress
         }
 
-        let task = Task { try await DownloadPersistence.makeDefault() }
-        persistenceTask = task
-        do {
-            return try await task.value
-        } catch {
-            persistenceTask = nil
-            throw error
+        private var removing: Set<ComicIdentity> = []
+        private var enqueuing: [ComicIdentity: Int] = [:]
+        private var isRemovingAll = false
+        private var isCleaningStorage = false
+
+        /// 开始一次入队事务：清空/清理期间、或混入正在删除的作品时整单拒绝。
+        mutating func beginEnqueue(_ comics: Set<ComicIdentity>) -> Bool {
+            guard !isRemovingAll, !isCleaningStorage else { return false }
+            guard comics.allSatisfy({ !removing.contains($0) }) else { return false }
+
+            for comic in comics {
+                enqueuing[comic, default: 0] += 1
+            }
+            return true
+        }
+
+        /// 入队事务收尾；重叠入队按次数递减。
+        mutating func endEnqueue(_ comics: Set<ComicIdentity>) {
+            for comic in comics {
+                guard let remaining = enqueuing[comic] else { continue }
+
+                if remaining <= 1 {
+                    enqueuing[comic] = nil
+                } else {
+                    enqueuing[comic] = remaining - 1
+                }
+            }
+        }
+
+        /// 正在入队的作品身份快照；清理判定必须在第一个 `await` 之前取。
+        var enqueuingAssetIdentities: [DownloadAssetIdentity] {
+            enqueuing.keys.map {
+                DownloadAssetIdentity(sourceID: $0.sourceID.rawValue, comicID: $0.comicID)
+            }
+        }
+
+        /// 开始删除一个作品；已在删除/清空中返回相应冲突。
+        mutating func beginRemove(_ comic: ComicIdentity) -> RemoveStart {
+            guard !isRemovingAll else { return .operationInProgress }
+            guard enqueuing[comic] == nil else { return .enqueuingInProgress }
+            guard !removing.contains(comic) else { return .operationInProgress }
+
+            removing.insert(comic)
+            return .started
+        }
+
+        mutating func endRemove(_ comic: ComicIdentity) {
+            removing.remove(comic)
+        }
+
+        /// 开始清除全部下载：其它门禁状态全空时才成功。
+        mutating func beginRemoveAll() -> Bool {
+            guard !isRemovingAll, !isCleaningStorage,
+                  removing.isEmpty, enqueuing.isEmpty
+            else { return false }
+
+            isRemovingAll = true
+            return true
+        }
+
+        mutating func endRemoveAll() {
+            isRemovingAll = false
+        }
+
+        /// 开始删除无法读取记录 / 孤立资产：清空或另一项清理进行中时拒绝。
+        mutating func beginStorageCleanup() -> Bool {
+            guard !isRemovingAll, !isCleaningStorage else { return false }
+
+            isCleaningStorage = true
+            return true
+        }
+
+        mutating func endStorageCleanup() {
+            isCleaningStorage = false
+        }
+
+        /// 暂停／继续／重试／请求运行可用：不处于清空，且该作品不被删除。
+        func allowsWork(_ comic: ComicIdentity) -> Bool {
+            !isRemovingAll && !removing.contains(comic)
+        }
+
+        func isRemoving(_ comic: ComicIdentity) -> Bool {
+            removing.contains(comic)
+        }
+
+        /// 清空期间拒绝启动。
+        var blocksRunStart: Bool {
+            isRemovingAll
+        }
+
+        /// 只读查询（孤立资产统计）可用：不在清空或存储清理中。
+        var canStartStorageQuery: Bool {
+            !isRemovingAll && !isCleaningStorage
+        }
+    }
+
+    // MARK: - 运行态登记
+
+    /// 调度运行态登记：暂停意图、排队、启动名额、运行句柄与计数。
+    ///
+    /// 字段私有、方法 internal；扩展只通过语义方法读写，避免各入口自行组合集合判断。
+    /// 本批先迁入暂停意图，其余字段按 `下载调度状态收敛方案.md` §4 分批迁入。
+    struct RunRegistry {
+        /// 用户暂停意图；暂停时插入，继续／重试时移除。用于阻止被暂停的作品被重新调度。
+        private(set) var pausedWorks: Set<ComicIdentity> = []
+
+        func isPaused(_ comic: ComicIdentity) -> Bool {
+            pausedWorks.contains(comic)
+        }
+
+        mutating func insertPause(_ comic: ComicIdentity) {
+            pausedWorks.insert(comic)
+        }
+
+        mutating func insertPauses(_ comics: Set<ComicIdentity>) {
+            pausedWorks.formUnion(comics)
+        }
+
+        mutating func removePause(_ comic: ComicIdentity) {
+            pausedWorks.remove(comic)
+        }
+
+        mutating func clearPause() {
+            pausedWorks.removeAll()
+        }
+
+        mutating func replacePaused(with comics: Set<ComicIdentity>) {
+            pausedWorks = comics
+        }
+
+        var pausedComics: Set<ComicIdentity> {
+            pausedWorks
+        }
+
+        // MARK: 排队
+
+        private(set) var pendingRuns: [ComicIdentity] = []
+
+        mutating func appendPending(_ comic: ComicIdentity) {
+            pendingRuns.append(comic)
+        }
+
+        mutating func removePending(_ comic: ComicIdentity) {
+            pendingRuns.removeAll { $0 == comic }
+        }
+
+        mutating func removePending(at index: Int) {
+            pendingRuns.remove(at: index)
+        }
+
+        mutating func clearPending() {
+            pendingRuns.removeAll()
+        }
+
+        // MARK: 启动登记与等待
+
+        private(set) var startingWorks: Set<ComicIdentity> = []
+        private var startingWaiters: [ComicIdentity: [CheckedContinuation<Void, Never>]] = [:]
+
+        func isStarting(_ comic: ComicIdentity) -> Bool {
+            startingWorks.contains(comic)
+        }
+
+        /// 该来源正在启动（尚未登记 active）的作品数；名额判定用。
+        func startingCount(for sourceID: ComicSourceID) -> Int {
+            startingWorks.filter { $0.sourceID == sourceID }.count
+        }
+
+        /// 清空时逐个等待启动收尾用；返回任意一个正在启动的作品。
+        func firstStarting() -> ComicIdentity? {
+            startingWorks.first
+        }
+
+        mutating func insertStarting(_ comic: ComicIdentity) {
+            startingWorks.insert(comic)
+        }
+
+        mutating func removeStarting(_ comic: ComicIdentity) {
+            startingWorks.remove(comic)
+        }
+
+        mutating func appendStartingWaiter(
+            _ continuation: CheckedContinuation<Void, Never>,
+            for comic: ComicIdentity,
+        ) {
+            startingWaiters[comic, default: []].append(continuation)
+        }
+
+        /// 取出并清空某作品的启动等待者；调用方负责 resume。
+        mutating func takeStartingWaiters(
+            for comic: ComicIdentity,
+        ) -> [CheckedContinuation<Void, Never>] {
+            startingWaiters.removeValue(forKey: comic) ?? []
+        }
+
+        // MARK: 运行句柄
+
+        private var runControls: [ComicIdentity: RunControl] = [:]
+
+        func control(_ comic: ComicIdentity) -> RunControl? {
+            runControls[comic]
+        }
+
+        func isControlStopped(_ comic: ComicIdentity) -> Bool {
+            runControls[comic]?.isStopped ?? false
+        }
+
+        mutating func setControl(_ control: RunControl, for comic: ComicIdentity) {
+            runControls[comic] = control
+        }
+
+        mutating func removeControl(_ comic: ComicIdentity) {
+            runControls[comic] = nil
+        }
+
+        mutating func clearControls() {
+            runControls.removeAll()
+        }
+
+        mutating func stopControl(_ comic: ComicIdentity) {
+            runControls[comic]?.stop()
+        }
+
+        mutating func stopAllControls() {
+            for control in runControls.values {
+                control.stop()
+            }
+        }
+
+        // MARK: 运行登记
+
+        private var activeRuns: [ComicIdentity: RunState] = [:]
+
+        func activeRun(_ comic: ComicIdentity) -> RunState? {
+            activeRuns[comic]
+        }
+
+        func hasActiveRun(_ comic: ComicIdentity) -> Bool {
+            activeRuns[comic] != nil
+        }
+
+        func activeTask(for comic: ComicIdentity) -> Task<Void, Never>? {
+            activeRuns[comic]?.task
+        }
+
+        func activeTasks() -> [Task<Void, Never>] {
+            activeRuns.values.map(\.task)
+        }
+
+        var activeComicIDs: Set<ComicIdentity> {
+            Set(activeRuns.keys)
+        }
+
+        mutating func setActiveRun(_ run: RunState, for comic: ComicIdentity) {
+            activeRuns[comic] = run
+        }
+
+        @discardableResult
+        mutating func removeActiveRun(_ comic: ComicIdentity) -> Bool {
+            activeRuns.removeValue(forKey: comic) != nil
+        }
+
+        mutating func clearActiveRuns() {
+            activeRuns.removeAll()
+        }
+
+        // MARK: 每来源运行计数
+
+        private var activeCounts: [ComicSourceID: Int] = [:]
+
+        func activeCount(for sourceID: ComicSourceID) -> Int {
+            activeCounts[sourceID] ?? 0
+        }
+
+        mutating func incrementActiveCount(for sourceID: ComicSourceID) {
+            activeCounts[sourceID, default: 0] += 1
+        }
+
+        mutating func decrementActiveCount(for sourceID: ComicSourceID) {
+            activeCounts[sourceID] = max(activeCount(for: sourceID) - 1, 0)
+        }
+
+        mutating func clearActiveCounts() {
+            activeCounts.removeAll()
+        }
+
+        // MARK: 运行时快照与封面任务
+
+        private var runtimes: [ComicIdentity: WorkRuntime] = [:]
+
+        func runtime(_ comic: ComicIdentity) -> WorkRuntime? {
+            runtimes[comic]
+        }
+
+        mutating func setRuntime(_ runtime: WorkRuntime, for comic: ComicIdentity) {
+            runtimes[comic] = runtime
+        }
+
+        mutating func removeRuntime(_ comic: ComicIdentity) {
+            runtimes[comic] = nil
+        }
+
+        mutating func clearRuntimes() {
+            runtimes.removeAll()
+        }
+
+        var runtimeComicIDs: Set<ComicIdentity> {
+            Set(runtimes.keys)
+        }
+
+        private var coverRuns: [ComicIdentity: CoverRunState] = [:]
+
+        func coverRun(_ comic: ComicIdentity) -> CoverRunState? {
+            coverRuns[comic]
+        }
+
+        func hasCoverRun(_ comic: ComicIdentity) -> Bool {
+            coverRuns[comic] != nil
+        }
+
+        func coverRunTasks() -> [Task<Void, Never>] {
+            coverRuns.values.map(\.task)
+        }
+
+        var coverComicIDs: Set<ComicIdentity> {
+            Set(coverRuns.keys)
+        }
+
+        mutating func setCoverRun(_ run: CoverRunState, for comic: ComicIdentity) {
+            coverRuns[comic] = run
+        }
+
+        @discardableResult
+        mutating func removeCoverRun(_ comic: ComicIdentity) -> CoverRunState? {
+            coverRuns.removeValue(forKey: comic)
+        }
+
+        mutating func clearCoverRuns() {
+            coverRuns.removeAll()
+        }
+
+        // MARK: Host 重启屏障与代次
+
+        private var hostRestarting: Set<ComicIdentity> = []
+        private var hostGenerations: [ComicSourceID: UInt64] = [:]
+
+        func isHostRestarting(_ comic: ComicIdentity) -> Bool {
+            hostRestarting.contains(comic)
+        }
+
+        mutating func insertHostRestart(_ comic: ComicIdentity) {
+            hostRestarting.insert(comic)
+        }
+
+        mutating func removeHostRestart(_ comic: ComicIdentity) {
+            hostRestarting.remove(comic)
+        }
+
+        func hostGeneration(for sourceID: ComicSourceID) -> UInt64 {
+            hostGenerations[sourceID, default: 0]
+        }
+
+        mutating func bumpHostGeneration(for sourceID: ComicSourceID) {
+            hostGenerations[sourceID, default: 0] &+= 1
         }
     }
 

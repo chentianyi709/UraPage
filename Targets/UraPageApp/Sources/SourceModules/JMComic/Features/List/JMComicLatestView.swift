@@ -10,7 +10,6 @@ struct JMComicLatestView: View {
             title: "最新漫画",
             services: services,
             descriptor: { JMComicListPages.latest(services: $0) },
-            coverOverlay: { JMComicUpdateOverlay(item: $0) },
         ) { item in
             shell.navigator.push(JMComicRoute.detail(item.identity))
         }

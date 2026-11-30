@@ -25,18 +25,18 @@ extension DownloadManager {
 
     /// 线路切换后重启该来源所有当前运行中的作品；排队与尚未启动的作品轮到时会自然使用新 Host。
     private func handleHostChange(sourceID: ComicSourceID) async {
-        hostGenerations[sourceID, default: 0] &+= 1
+        runRegistry.bumpHostGeneration(for: sourceID)
         AppLogger.debug(
-            "下载收到服务器线路切换，source=\(sourceID.rawValue)，hostGeneration=\(hostGenerations[sourceID] ?? 0)",
+            "下载收到服务器线路切换，source=\(sourceID.rawValue)，hostGeneration=\(runRegistry.hostGeneration(for: sourceID))",
             category: "App.Download",
         )
 
-        let comics = Set(activeRuns.keys)
-            .union(coverRuns.keys)
+        let comics = runRegistry.activeComicIDs
+            .union(runRegistry.coverComicIDs)
             .filter {
                 $0.sourceID == sourceID
-                    && !pausedWorks.contains($0)
-                    && !removingWorks.contains($0)
+                    && !runRegistry.isPaused($0)
+                    && !removalGate.isRemoving($0)
             }
         for comic in comics {
             await restartWorkAfterHostChange(comic)
@@ -49,23 +49,23 @@ extension DownloadManager {
     /// 直接接给新 run。已完成页保留在 manifest 中，新 run 重新打开章节后只补缺失页；
     /// 事件前已失败／暂停的章节不重排。
     private func restartWorkAfterHostChange(_ comic: ComicIdentity) async {
-        guard !removingWorks.contains(comic), !hostRestartingWorks.contains(comic) else { return }
+        guard !removalGate.isRemoving(comic), !runRegistry.isHostRestarting(comic) else { return }
 
         // 同一来源连续切换时，后来的事件跳过正在重启的作品：本次新 run 必然在事件之后才启动并使用最新 Host。
-        hostRestartingWorks.insert(comic)
-        defer { hostRestartingWorks.remove(comic) }
+        runRegistry.insertHostRestart(comic)
+        defer { runRegistry.removeHostRestart(comic) }
 
-        let hadActiveRun = activeRuns[comic] != nil
+        let hadActiveRun = runRegistry.hasActiveRun(comic)
         if hadActiveRun {
             // 旧 run 收尾时 pump 不会立刻启动新 run。
-            runControls[comic]?.stop()
+            runRegistry.stopControl(comic)
         }
 
-        let runTask = activeRuns[comic]?.task
+        let runTask = runRegistry.activeTask(for: comic)
 
         // 封面与章节任务相互独立，先取消旧封面，避免旧 Host 的迟到结果写回。
-        // 旧任务结束时按 token 自行清理 coverRuns 登记；等待期间登记仍在，阻止 resume 等入口再启动封面任务。
-        if let coverRun = coverRuns[comic] {
+        // 旧任务结束时按 token 自行清理封面登记；等待期间登记仍在，阻止 resume 等入口再启动封面任务。
+        if let coverRun = runRegistry.coverRun(comic) {
             coverRun.task.cancel()
             await coverRun.task.value
         }
@@ -75,7 +75,7 @@ extension DownloadManager {
             await runTask.value
         }
 
-        guard !pausedWorks.contains(comic), !removingWorks.contains(comic), !isRemovingAll else {
+        guard !runRegistry.isPaused(comic), removalGate.allowsWork(comic) else {
             return
         }
 
@@ -108,8 +108,8 @@ extension DownloadManager {
 
         guard hadActiveRun || !requeuedChapters.isEmpty else { return }
 
-        hostRestartingWorks.remove(comic)
-        pendingRuns.removeAll { $0 == comic }
+        runRegistry.removeHostRestart(comic)
+        runRegistry.removePending(comic)
         await requestRun(comic)
     }
 }

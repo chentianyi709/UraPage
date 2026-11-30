@@ -19,7 +19,6 @@ struct JMComicWeeklyView: View {
 
                 return date == .completed ? "已完结漫画" : "\(date.displayTitle) \(sectionTitle)"
             },
-            coverOverlay: { JMComicUpdateOverlay(item: $0) },
         ) { item in
             shell.navigator.push(JMComicRoute.detail(item.identity))
         }

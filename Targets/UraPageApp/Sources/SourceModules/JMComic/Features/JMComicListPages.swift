@@ -12,7 +12,8 @@ enum JMComicListPages {
     }
 
     /// 「最新」：按页取当前最新的禁漫漫画，末页规则由来源给出。
-    static func latest(services: JMComicServices) -> SourceListPageDescriptor<LatestQuery, Int> {
+    static func latest(services: JMComicServices)
+        -> SourceListPageDescriptor<JMComicListItem, LatestQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无最新漫画",
             emptyMessage: "稍后再来看看",
@@ -56,7 +57,8 @@ enum JMComicListPages {
     ///
     /// 列表数据依赖分类菜单：分类接口拿到数据后，用返回的第一个分类作为筛选参数开始请求；
     /// 分类接口失败时分类菜单位置显示重试按钮，不退回默认参数。
-    static func categories(services: JMComicServices) -> SourceListPageDescriptor<CategoryQuery, Int> {
+    static func categories(services: JMComicServices)
+        -> SourceListPageDescriptor<JMComicListItem, CategoryQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "尝试切换分类或排序",
@@ -75,7 +77,7 @@ enum JMComicListPages {
                     page: page,
                 )
 
-                return ComicPageSlice(
+                return PageSlice(
                     items: items,
                     continuation: .whileMakingProgress(cursor: page + 1),
                 )
@@ -101,7 +103,8 @@ enum JMComicListPages {
     /// 「周刊」：按内容类型与星期分页取周刊漫画；二级页面（首页周刊分区标题 push 进入）。
     ///
     /// 页码从 1 开始，是否还有下一页由来源按当前页条目数量给出（`hasMore`）。
-    static func weekly(services: JMComicServices) -> SourceListPageDescriptor<WeeklyQuery, Int> {
+    static func weekly(services: JMComicServices)
+        -> SourceListPageDescriptor<JMComicListItem, WeeklyQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "尝试切换类型或星期",
@@ -115,7 +118,7 @@ enum JMComicListPages {
                     page: page,
                 )
 
-                return ComicPageSlice(
+                return PageSlice(
                     items: result.comics,
                     continuation: .whileMakingProgress(cursor: page + 1, hasMore: result.hasMore),
                 )
@@ -138,7 +141,7 @@ enum JMComicListPages {
     static func promotion(
         services: JMComicServices,
         sectionID: String,
-    ) -> SourceListPageDescriptor<PromotionQuery, Int> {
+    ) -> SourceListPageDescriptor<JMComicListItem, PromotionQuery, Int> {
         SourceListPageDescriptor(
             emptyTitle: "暂无漫画",
             emptyMessage: "稍后再来看看",
@@ -151,7 +154,7 @@ enum JMComicListPages {
                     page: page,
                 )
 
-                return ComicPageSlice(
+                return PageSlice(
                     items: result.comics,
                     continuation: .whileMakingProgress(cursor: page + 1, total: result.total),
                 )

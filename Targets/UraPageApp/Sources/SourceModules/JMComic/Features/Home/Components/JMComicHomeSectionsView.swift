@@ -4,17 +4,17 @@ import SwiftUI
 ///
 /// 随机推荐与推广分区来自两个接口，**各自加载、互不等待**：谁先完成谁先显示，
 /// 另一个还在加载时保留自己的骨架（整页骨架与分区骨架同形，切换不跳变）。
-/// 单个分区失败时在该分区位置就地提示并重试；两个分区都失败才由外层显示整页失败态。
+/// 单个分区失败时整块替换成失败提示并就地重试，不合并成整页失败。
 /// 分区标题按 `JMComicHomeSectionNavigation` 决定是否可点：分类跳分类页，周刊与推广跳二级页面，
 /// 静态分区只显示文案。
 struct JMComicHomeSectionsView: View {
     /// 顶部随机推荐的数据阶段。
-    let randomState: InitialValueLoadState<[ComicListItem]>
+    let randomState: InitialValueLoadState<[JMComicListItem]>
 
     /// 服务端推广分区的数据阶段。
     let sectionsState: InitialValueLoadState<[JMComicHomeSection]>
 
-    let onSelectComic: (ComicListItem) -> Void
+    let onSelectComic: (JMComicListItem) -> Void
 
     /// 随机推荐加载失败后的就地重试。
     let onRetryRandom: () -> Void
@@ -59,7 +59,6 @@ struct JMComicHomeSectionsView: View {
                 items: comics,
                 emptyText: "暂无随机推荐",
                 onSelectComic: onSelectComic,
-                coverOverlay: { JMComicUpdateOverlay(item: $0) },
             )
 
         case let .failed(error):
@@ -95,7 +94,6 @@ struct JMComicHomeSectionsView: View {
             items: section.comics,
             emptyText: nil,
             onSelectComic: onSelectComic,
-            coverOverlay: { JMComicUpdateOverlay(item: $0) },
         ) {
             sectionHeader(section)
         }

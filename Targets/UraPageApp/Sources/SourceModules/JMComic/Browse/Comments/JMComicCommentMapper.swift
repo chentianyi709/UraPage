@@ -93,7 +93,7 @@ private func makeJMComicCommentDateText(_ value: String, parser: DateFormatter) 
         return value
     }
 
-    return CommentDateText.formatted(date)
+    return RelativeDateText.formatted(date, style: .comment)
 }
 
 /// 去掉 HTML 标签、把 `<br>` 还原成换行、解码常见实体，保留正文原有分段。

@@ -91,8 +91,8 @@ enum ShenshiHomeHTMLParser {
     }
 
     /// 跳过单个坏卡片，按网页顺序收集最多六个有效漫画；静态分区不额外去重。
-    private static func items(from list: Element) throws -> [ComicListItem] {
-        var items: [ComicListItem] = []
+    private static func items(from list: Element) throws -> [ShenshiListItem] {
+        var items: [ShenshiListItem] = []
 
         for element in list.children() where element.tagName() == "li" {
             guard let item = try ShenshiComicListItemHTMLParser.item(from: element) else {

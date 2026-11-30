@@ -5,9 +5,8 @@ import SwiftUI
 struct JMComicModule: SourceExperienceModule {
     let services = JMComicServices()
 
-    var defaultTab: JMComicTab {
-        .home
-    }
+    /// 显式声明本源 Tab 类型，供协议关联类型推导（页面与访问策略都使用它）。
+    typealias Tab = JMComicTab
 
     var servicesKey: WritableKeyPath<EnvironmentValues, JMComicServices?> {
         \.jmComicServicesStorage
@@ -28,22 +27,10 @@ struct JMComicModule: SourceExperienceModule {
         services.account.access
     }
 
-    func makeExperience(
-        navigation: SourceNavigationState,
-        resources: ExperienceResources,
-    ) -> JMComicExperience {
-        JMComicExperience(
-            navigation: navigation,
-            resources: resources,
-            browsingImages: services.makeBrowsingImages(),
-        )
-    }
-
-    /// 体验根视图：只安装本源独有的体验状态，通用依赖由协议边界统一安装。
-    func makeRoot(experience: JMComicExperience) -> some View {
-        JMComicRootView(experience: experience)
-
-            .environment(\.jmComicListFilterHandoffStorage, experience.listFilterHandoff)
+    /// 体验根视图：通用依赖与体验对象由宿主统一安装，本源只提供 Tab 壳；
+    /// 禁漫允许匿名浏览，访问策略使用默认的 `.publicContent`。
+    func makeRoot(experience: SourceExperience) -> some View {
+        JMComicRootView(experience: experience, accessPolicy: accessPolicy)
     }
 
     /// 来源设置弹窗（App 级路由呈现）：分页仍用公共默认（个人中心／漫画源设置＋固定最后的通用设置），
@@ -62,7 +49,7 @@ struct JMComicModule: SourceExperienceModule {
 
     /// push 目标内容；公共组合边界按本源 key 安装依赖并统一套访问门禁，跨来源 push 同样生效。
     ///
-    /// 禁漫允许匿名浏览，不声明 `defaultAccessRequirement`（默认公开），二级页不写门禁代码。
+    /// 禁漫允许匿名浏览，不覆盖 `accessPolicy`（默认公开），二级页不写门禁代码。
     func makeDestination(for route: JMComicRoute) -> some View {
         JMComicDestinationView(route: route)
     }

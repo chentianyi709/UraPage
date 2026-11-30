@@ -7,11 +7,6 @@ extension BikaSourceClient {
     func toggleComicLike(
         comicID: String,
     ) async throws -> BikaComicLikeState {
-        AppLogger.debug(
-            "开始切换漫画点赞，id=\(comicID)",
-            category: "Bika.Like",
-        )
-
         let response = try await write { state in
             try await state.session
                 .request(

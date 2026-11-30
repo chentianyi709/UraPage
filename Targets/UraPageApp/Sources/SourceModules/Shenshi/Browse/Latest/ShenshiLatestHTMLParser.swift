@@ -13,7 +13,7 @@ enum ShenshiLatestHTMLParser {
             }
 
             let cardElements = listContainer.children().filter { $0.tagName() == "li" }
-            var items: [ComicListItem] = []
+            var items: [ShenshiListItem] = []
 
             // App 使用 iPhone User-Agent，服务端返回移动版页面；卡片位于该列表下。
             for element in cardElements {

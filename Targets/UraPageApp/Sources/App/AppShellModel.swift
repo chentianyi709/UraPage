@@ -57,7 +57,7 @@ final class AppShellModel: SourcePresentationHandling, SourceImageRequestInvalid
             sourceSelection.save(sourceID)
         }
 
-        AppLogger.debug(
+        AppLogger.info(
             "启动来源，source=\(sourceID.rawValue)，缓存值=\(storedSourceID?.rawValue ?? "无")，已写回=\(storedSourceID != sourceID)",
             category: "App.Shell",
         )
@@ -151,7 +151,7 @@ final class AppShellModel: SourcePresentationHandling, SourceImageRequestInvalid
 
         // await 会让出 MainActor；期间的新选择不能另起关闭流程或提前创建体验。
         // 已开始的关闭必须完成，即使发起调用的页面 Task 被取消，也继续提交新体验。
-        AppLogger.debug(
+        AppLogger.info(
             "切源开始：\(activeExperience?.sourceID.rawValue ?? "无") → \(sourceID.rawValue)",
             category: "App.Shell",
         )
@@ -175,7 +175,7 @@ final class AppShellModel: SourcePresentationHandling, SourceImageRequestInvalid
         sourceSelection.save(latestSourceID)
     }
 
-    /// 先失效导航锚点并停止展示旧体验，最后关闭其独占资源（§9.2、§9.3）。
+    /// 先停止展示旧体验，再关闭其独占资源（§9.2、§9.3）。
     private func releaseActiveExperience() async {
         guard let experience = activeExperience else {
             return
@@ -183,9 +183,6 @@ final class AppShellModel: SourcePresentationHandling, SourceImageRequestInvalid
 
         // Reader 仍有真实 Canvas 时完成最终采样和关闭，再移除体验视图。
         await experience.state.resources.readerSessions.close()
-
-        // §9.2 第 3 步：使旧导航锚点失效，丢弃切源前发起、尚未落地的异步导航。
-        experience.navigation.invalidateAnchors()
 
         // Reader 已完成关闭；移除旧体验后再释放页面状态与普通图片工作域。
         activeExperience = nil

@@ -187,10 +187,6 @@ extension ReaderCanvasUIView {
         clampScrollAnchor()
         resetRenderSignature()
         needsRender = true
-        AppLogger.debug(
-            "Reader 内容已向下追加，pages=\(nodes.count)，appended=\(appendedPages.count)，anchorIndex=\(anchorNodeIndex ?? -1)，anchorOffsetY=\(Int(anchorOffsetY))",
-            category: "Reader.Canvas",
-        )
     }
 
     /// 复用旧节点向顶部增量插入相邻章节。
@@ -221,10 +217,6 @@ extension ReaderCanvasUIView {
         clampScrollAnchor()
         resetRenderSignature()
         needsRender = true
-        AppLogger.debug(
-            "Reader 内容已向上扩展，pages=\(nodes.count)，prepended=\(prependedPages.count)，anchorIndex=\(anchorNodeIndex ?? -1)，anchorOffsetY=\(Int(anchorOffsetY))",
-            category: "Reader.Canvas",
-        )
     }
 
     /// 让下一次渲染重新计算视口节点。

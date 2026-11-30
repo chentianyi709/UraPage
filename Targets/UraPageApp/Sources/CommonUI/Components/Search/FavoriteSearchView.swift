@@ -6,7 +6,7 @@ import SwiftUI
 /// 标题右侧的垃圾桶整段删除收藏——这些词不会回到「最近搜索」。
 /// 收藏不参与历史裁剪，也不随「清除搜索历史」消失。
 struct FavoriteSearchView: View {
-    let history: SearchHistoryViewModel
+    let history: SearchHistoryModel
     let onSelect: (String) -> Void
 
     @State private var showsClearConfirmation = false

@@ -31,16 +31,16 @@ extension DownloadManager {
     /// 读取返回后按最新运行时状态对齐，避免启动窗口内的追加丢失。
     /// 读取失败只记录日志、缓存保持旧值，等下一次对齐或运行收尾后回到投影。
     func refreshRuntimeCounts(for comic: ComicIdentity) async {
-        guard runtimes[comic] != nil || startingWorks.contains(comic) else { return }
+        guard runRegistry.runtime(comic) != nil || runRegistry.isStarting(comic) else { return }
 
         do {
             guard let projection = try await persistence().summary(for: comic),
-                  var runtime = runtimes[comic]
+                  var runtime = runRegistry.runtime(comic)
             else { return }
 
             runtime.chapterCount = projection.chapterCount
             runtime.completedChapterCount = projection.completedChapterCount
-            runtimes[comic] = runtime
+            runRegistry.setRuntime(runtime, for: comic)
             publishStructural(progress: makeSummary(from: runtime))
         } catch {
             AppLogger.error(

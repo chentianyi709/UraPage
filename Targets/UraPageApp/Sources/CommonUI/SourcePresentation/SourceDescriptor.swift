@@ -35,18 +35,11 @@ extension SourceDescriptor {
 }
 
 extension EnvironmentValues {
-    /// 来源展示信息存储槽；写入用 `\.sourceDescriptorStorage`（写入路径先读缺省，缺省必须可读）。
-    @Entry var sourceDescriptorStorage: SourceDescriptor?
-
     /// 读取入口：当前体验的来源展示信息（来源名、Logo 资源名）。
     ///
-    /// 由 Module 的公共 root／destination／settingsSheet 边界安装，页面与组件按需读取，
+    /// 由来源公共页面边界安装的 `SourceRuntimeEnvironment` 提供，页面与组件按需读取，
     /// 不再把来源名/Logo 作为参数逐层传递。未安装即暴露装配错误。
     var sourceDescriptor: SourceDescriptor {
-        guard let sourceDescriptorStorage else {
-            preconditionFailure("sourceDescriptor 未安装：来源页面必须由来源 Module 安装后展示")
-        }
-
-        return sourceDescriptorStorage
+        sourceRuntime.descriptor
     }
 }

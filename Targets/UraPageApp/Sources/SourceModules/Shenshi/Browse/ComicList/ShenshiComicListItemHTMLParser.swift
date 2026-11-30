@@ -7,7 +7,7 @@ import SwiftSoup
 /// 但身份（详情链接中的数字 ID）缺失时直接跳过该卡片。
 enum ShenshiComicListItemHTMLParser {
     /// 从移动端普通列表容器中读取所有可用漫画卡片。
-    static func items(in document: Document) throws -> [ComicListItem] {
+    static func items(in document: Document) throws -> [ShenshiListItem] {
         guard let listContainer = try comicListContainer(in: document) else {
             throw ShenshiAPIError.invalidResponse
         }
@@ -24,7 +24,7 @@ enum ShenshiComicListItemHTMLParser {
     }
 
     /// 从一个完整卡片中读取详情标识、标题、附加信息和封面地址。
-    static func item(from element: Element) throws -> ComicListItem? {
+    static func item(from element: Element) throws -> ShenshiListItem? {
         // 详情链接是卡片身份的来源；没有它就无法构造稳定 identity。
         guard let detailLink = try element.select("a[href*=\"photos-index-aid-\"]").first() else {
             return nil
@@ -45,19 +45,25 @@ enum ShenshiComicListItemHTMLParser {
             return nil
         }
 
-        return try ComicListItem(
-            identity: ComicIdentity(sourceID: .shenshi, comicID: comicID),
-            title: title,
-            subtitle: makeSubtitle(from: metadataText(in: element)),
-            cover: .remote(
-                ComicImageReference(
-                    sourceID: .shenshi,
-                    ownerID: comicID,
-                    locator: image.attr("src"),
-                    purpose: .cover,
-                    variant: nil,
+        // 绅士列表可用字段很少：卡片只保留标题与封面，不设置副标题；
+        // 附加信息里的日期只交给封面右下角展示。
+        let metadata = try metadataText(in: element)
+        return try ShenshiListItem(
+            card: ComicListItem(
+                identity: ComicIdentity(sourceID: .shenshi, comicID: comicID),
+                title: title,
+                subtitle: nil,
+                cover: .remote(
+                    ComicImageReference(
+                        sourceID: .shenshi,
+                        ownerID: comicID,
+                        locator: image.attr("src"),
+                        purpose: .cover,
+                        variant: nil,
+                    ),
                 ),
             ),
+            updatedAt: comicDate(from: metadata),
         )
     }
 
@@ -78,7 +84,7 @@ enum ShenshiComicListItemHTMLParser {
         return try image.attr("alt")
     }
 
-    /// 优先读取当前稳定信息节点，并在 class 改名时寻找仍包含数量或日期的短文本。
+    /// 优先读取当前稳定信息节点，并在 class 改名时寻找仍包含日期的短文本。
     private static func metadataText(in element: Element) throws -> String {
         if let value = try element.select(".info_col").first()?.text(), !value.isEmpty {
             return value
@@ -97,28 +103,36 @@ enum ShenshiComicListItemHTMLParser {
         return ""
     }
 
-    /// 从附加信息中分别提取图片数量和日期，避免依赖字段顺序、标点或固定文案。
-    private static func makeSubtitle(from value: String) -> String {
-        var parts: [String] = []
-
-        if let match = value.firstMatch(of: #/([0-9][0-9,]*)\s*[張张](?:圖片|图片)?/#) {
-            parts.append("\(match.1)张")
-        }
-        if let match = value
-            .firstMatch(of: #/([0-9]{4})\s*[-/.年]\s*([0-9]{1,2})\s*[-/.月]\s*([0-9]{1,2})\s*日?/#),
+    /// 把网页附加信息中的日期文本解析成本地自然日；非法月/日与不可构造日期返回 `nil`。
+    private static func comicDate(from value: String) -> Date? {
+        guard let match = value.firstMatch(
+            of: #/([0-9]{4})\s*[-/.年]\s*([0-9]{1,2})\s*[-/.月]\s*([0-9]{1,2})\s*日?/#,
+        ),
+            let year = Int(match.1),
             let month = Int(match.2),
             let day = Int(match.3),
+            (1970 ... 2100).contains(year),
             (1 ... 12).contains(month),
-            (1 ... 31).contains(day) {
-            parts.append("\(match.1)-\(String(format: "%02d", month))-\(String(format: "%02d", day))")
+            (1 ... 31).contains(day)
+        else {
+            return nil
         }
 
-        if !parts.isEmpty {
-            return parts.joined(separator: " · ")
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+
+        let calendar = Calendar.current
+        guard let date = calendar.date(from: components),
+              calendar.component(.year, from: date) == year,
+              calendar.component(.month, from: date) == month,
+              calendar.component(.day, from: date) == day
+        else {
+            return nil
         }
 
-        // 未识别的新格式仍保留原始信息，避免网页微调后副标题静默消失。
-        return value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return date
     }
 
     /// 从相对或完整详情 URL 中提取服务端数字漫画标识。

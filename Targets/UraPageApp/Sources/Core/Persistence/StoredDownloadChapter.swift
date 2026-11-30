@@ -8,8 +8,7 @@ import SwiftData
 /// 由 manifest 在恢复时重建，不落库。
 @Model
 final class StoredDownloadChapter {
-    // 一章一条记录：来源 + 作品 + 章节三者唯一。`#Unique` 自带唯一索引，
-    // 不再像旧模型那样拼一列长度前缀身份键。
+    // 一章一条记录：来源 + 作品 + 章节三者唯一，`#Unique` 自带唯一索引。
     #Unique<StoredDownloadChapter>([\.sourceID, \.comicID, \.chapterID])
 
     // 详情页与调度按「来源 + 作品」取该作品全部章节并按目录序返回，索引与这条查询对齐。

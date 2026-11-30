@@ -10,7 +10,6 @@ struct JMComicCategoriesView: View {
             title: "分类",
             services: services,
             descriptor: { JMComicListPages.categories(services: $0) },
-            coverOverlay: { JMComicUpdateOverlay(item: $0) },
         ) { item in
             shell.navigator.push(JMComicRoute.detail(item.identity))
         }

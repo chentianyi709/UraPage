@@ -77,13 +77,4 @@ final class SourceNavigationState {
         routers[tab] = created
         return created
     }
-
-    /// 使本来源所有 Tab 的导航锚点失效；切源事务用它丢弃旧体验发起、尚未落地的异步导航。
-    func invalidateAnchors() {
-        for router in routers.values {
-            router.invalidateAnchors()
-        }
-
-        AppLogger.debug("导航锚点失效，Tab 数=\(routers.count)", category: "Navigation")
-    }
 }

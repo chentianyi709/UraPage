@@ -12,17 +12,9 @@ struct AppShellView: View {
     /// 构建 push 目标页面的来源宿主；与模型使用同一个实例。
     let host: AppSourceHost
 
-    /// 通用设置的外观偏好 owner；在这里应用到整个 App（含 App 级弹窗）。
-    let appearanceSettings: AppearanceSettingsStore
-
-    /// 通用设置的图片缓存 owner；通用设置页读取（占用／清除／上限）。
-    let imageCacheSettings: ImageCacheSettingsStore
-
-    /// 通用设置的阅读历史保留时间 owner；通用设置页读取。
-    let readingHistorySettings: ReadingHistorySettingsStore
-
-    /// 通用设置的下载并发 owner；通用设置页读取。
-    let downloadSettings: DownloadSettingsStore
+    /// 通用设置 owner 由 App 入口安装；这里只读取外观偏好给 Shell 的 `preferredColorScheme`
+    /// （其余设置环境随祖先注入，根页面与 Sheet 都继承，不再重复安装）。
+    @Environment(\.appearanceSettings) private var appearanceSettings
 
     /// 真实系统外观；「跟随系统」时作为弹窗的显式外观值。
     ///
@@ -38,11 +30,6 @@ struct AppShellView: View {
                     .environment(\.appShellStorage, AppShellEnvironment(model: model, host: host))
                     .environment(\.sourcePresentationStorage, model)
                     .environment(\.sourceDestinationResolverStorage, host)
-                    .environment(\.appearanceSettingsStorage, appearanceSettings)
-                    .environment(\.hidesComicCardSubtitles, appearanceSettings.hidesComicCardSubtitles)
-                    .environment(\.imageCacheSettingsStorage, imageCacheSettings)
-                    .environment(\.readingHistorySettingsStorage, readingHistorySettings)
-                    .environment(\.downloadSettingsStorage, downloadSettings)
             }
         }
         // 全局外观＝设置里的主题模式：指定模式时强制，`跟随系统`时保持 `nil` 交还系统原生跟随
@@ -50,12 +37,8 @@ struct AppShellView: View {
         .preferredColorScheme(appearanceSettings.themeMode.colorScheme)
         .sheet(item: presentedSheetBinding) { route in
             sheetContent(for: route)
-                .environment(\.appearanceSettingsStorage, appearanceSettings)
-                .environment(\.hidesComicCardSubtitles, appearanceSettings.hidesComicCardSubtitles)
-                .environment(\.imageCacheSettingsStorage, imageCacheSettings)
-                .environment(\.readingHistorySettingsStorage, readingHistorySettings)
-                .environment(\.downloadSettingsStorage, downloadSettings)
-                // 弹窗是独立 presentation：主题要显式应用（改完主题立刻可见），
+                // 弹窗是独立 presentation：环境随祖先继承，但 `preferredColorScheme` 的作用域
+                // 不跨 presentation，主题要在这里显式应用（改完主题立刻可见）；
                 // 且 `跟随系统`要用具体值才能从深色降级回来（`nil` 在已呈现的弹窗里不降级）。
                 .preferredColorScheme(appearanceSettings.themeMode.colorScheme ?? systemColorScheme)
         }

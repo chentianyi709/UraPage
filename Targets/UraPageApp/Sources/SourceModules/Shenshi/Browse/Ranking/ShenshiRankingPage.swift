@@ -13,7 +13,7 @@ struct ShenshiRankingCategory: Identifiable, Hashable, Sendable {
 /// 保存绅士收藏排行榜的一页漫画和分页信息。
 struct ShenshiRankingPage: Sendable {
     /// 按服务端排名顺序保存的漫画；分页列表不在来源层去重，坏卡片已跳过。
-    let items: [ComicListItem]
+    let items: [ShenshiListItem]
 
     /// 当前响应对应的页码。
     let page: Int

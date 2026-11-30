@@ -7,10 +7,10 @@ import Foundation
 /// manifest 是已下载页的索引，续传不重新读取或校验页文件字节。
 actor DownloadAssetStore {
     let fileManager = FileManager.default
-    static let readerPageIndexCacheCapacity = 2
+    static let downloadPageIndexCacheCapacity = 2
 
     /// 离线 Reader 复用当前和相邻章节的页索引；下载续传不进入此缓存。
-    var readerPageIndices: [ChapterIdentity: ReaderPageIndex] = [:]
+    var downloadPageIndices: [ChapterIdentity: DownloadPageIndex] = [:]
     var readerIndexAccessOrder: [ChapterIdentity] = []
 
     /// 资产 lease：会话读取或导出期间阻止该作品资产被删除。

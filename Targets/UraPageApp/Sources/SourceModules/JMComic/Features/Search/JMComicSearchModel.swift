@@ -42,7 +42,7 @@ final class JMComicSearchModel {
     @ObservationIgnored private let metadata = JMComicSearchMetadata()
 
     /// 当前展示的漫画（「最旧的」在聚合后本地升序；其余沿用服务端顺序）。
-    var comics: [ComicListItem] {
+    var comics: [JMComicListItem] {
         let entries = paging.items
         guard sort.isLocalOldest else {
             return entries.map(\.comic)

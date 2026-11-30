@@ -106,23 +106,18 @@ final actor SourceChapterHandle<Rules: SourceOpenedChapterRules>: SourceOpenedCh
         if let pages = pageBatches[batchIndex] {
             return pages
         }
-        if let pagination {
-            try await loadBatch(batchIndex, using: pagination)
-        }
-
-        try Task.checkCancellation()
-        guard let pages = pageBatches[batchIndex] else {
-            // 不变量：上面要么命中清单缓存，要么 loadBatch 成功写入了该批次。
+        guard let pagination else {
+            // 非分页来源首批即整章，索引已由上面命中；走到这里说明来源规则不符合协议。
             throw ComicSourceError.invalidResponse
         }
 
-        return pages
+        return try await loadBatch(batchIndex, using: pagination)
     }
 
     private func loadBatch(
         _ batchIndex: Int,
         using pagination: SourceChapterPagination<Rules.Descriptor>,
-    ) async throws {
+    ) async throws -> [ComicPage] {
         let waiterID = UUID()
         let job: BatchJob
         if var existing = batchJobs[batchIndex] {
@@ -138,7 +133,7 @@ final actor SourceChapterHandle<Rules: SourceOpenedChapterRules>: SourceOpenedCh
             batchJobs[batchIndex] = job
         }
         defer { releaseWaiter(waiterID, batchIndex: batchIndex, jobID: job.id) }
-        try await withTaskCancellationHandler {
+        return try await withTaskCancellationHandler {
             let batch = try await job.task.value
             try Task.checkCancellation()
             guard batchJobs[batchIndex]?.id == job.id else { throw CancellationError() }
@@ -146,6 +141,8 @@ final actor SourceChapterHandle<Rules: SourceOpenedChapterRules>: SourceOpenedCh
             if pageBatches[batchIndex] == nil {
                 insert(batch, at: batchIndex)
             }
+
+            return batch.pages
         } onCancel: {
             Task { await self.releaseWaiter(waiterID, batchIndex: batchIndex, jobID: job.id) }
         }
@@ -178,10 +175,6 @@ final actor SourceChapterHandle<Rules: SourceOpenedChapterRules>: SourceOpenedCh
 
     /// 把当前章节的一页下载到调用方提供的临时文件；身份校验先于网络或文件操作。
     func downloadPage(_ page: ComicPage, to fileURL: URL) async throws {
-        guard fileURL.isFileURL else {
-            throw ComicSourceError.invalidIdentity
-        }
-
         let descriptor = try resolveDescriptor(for: page)
         let request = rules.makeRequest(for: descriptor)
 
@@ -196,10 +189,6 @@ final actor SourceChapterHandle<Rules: SourceOpenedChapterRules>: SourceOpenedCh
 
     /// 从已下载文件读取当前章节页面，返回来源完成解密/解扰后的内容。
     func pagePayload(for page: ComicPage, from fileURL: URL) async throws -> SourcePagePayload {
-        guard fileURL.isFileURL else {
-            throw ComicSourceError.invalidIdentity
-        }
-
         let descriptor = try resolveDescriptor(for: page)
 
         return try await SourceServiceOperation.run(

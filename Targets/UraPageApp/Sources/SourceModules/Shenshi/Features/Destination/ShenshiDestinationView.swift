@@ -13,7 +13,7 @@ struct ShenshiDestinationView: View {
             ShenshiComicDetailView(identity: route.identity, mode: route.mode)
 
         case let .reader(input):
-            ShenshiReaderView(input: input)
+            SourceReaderPage(input: input)
 
         case let .publisherComics(publisher):
             ShenshiPublisherComicsView(publisher: publisher)

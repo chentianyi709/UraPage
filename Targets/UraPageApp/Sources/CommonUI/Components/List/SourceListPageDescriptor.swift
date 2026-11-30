@@ -5,7 +5,11 @@ import Foundation
 /// 所有分页漫画列表（页码或来源游标）共用一个形状：`cursor` 为 `nil` 表示首屏，
 /// 末页规则由来源在 `ComicPageSlice` 里给出。
 /// 筛选条件折进 `loadPage`；`query` 同时是刷新 token 与菜单选中态的来源。
-struct SourceListPageDescriptor<Query: Hashable & Sendable, Cursor: Sendable>: Sendable {
+struct SourceListPageDescriptor<
+    Item: ComicCardPresentable,
+    Query: Hashable & Sendable,
+    Cursor: Sendable,
+>: Sendable {
     /// 空态文案（标题 + 说明）。
     let emptyTitle: String
     let emptyMessage: String
@@ -20,7 +24,7 @@ struct SourceListPageDescriptor<Query: Hashable & Sendable, Cursor: Sendable>: S
     ///
     /// 返回值可带上本页顺带产出的筛选菜单项（`SourceListPageLoad.menuItems`），
     /// 供声明 `.firstPage` 来源的菜单消费。
-    let loadPage: @Sendable (Query, Cursor?) async throws -> SourceListPageLoad<Cursor>
+    let loadPage: @Sendable (Query, Cursor?) async throws -> SourceListPageLoad<Item, Cursor>
 
     /// 右上角选择菜单（顺序即展示顺序）；空数组表示没有筛选。
     let menus: [SourceToolbarMenu<Query>]
@@ -31,7 +35,7 @@ struct SourceListPageDescriptor<Query: Hashable & Sendable, Cursor: Sendable>: S
         emptyMessage: String,
         failureTitle: String,
         query: Query,
-        loadPage: @escaping @Sendable (Query, Cursor?) async throws -> ComicPageSlice<Cursor>,
+        loadPage: @escaping @Sendable (Query, Cursor?) async throws -> PageSlice<Item, Cursor>,
         menus: [SourceToolbarMenu<Query>] = [],
     ) {
         self.init(
@@ -52,7 +56,7 @@ struct SourceListPageDescriptor<Query: Hashable & Sendable, Cursor: Sendable>: S
         emptyMessage: String,
         failureTitle: String,
         query: Query,
-        loadPage: @escaping @Sendable (Query, Cursor?) async throws -> SourceListPageLoad<Cursor>,
+        loadPage: @escaping @Sendable (Query, Cursor?) async throws -> SourceListPageLoad<Item, Cursor>,
         menus: [SourceToolbarMenu<Query>] = [],
     ) {
         // SwiftUI identity、首屏菜单字典与外部筛选都按 id 定位；重复 id 会静默错配，
@@ -75,16 +79,16 @@ struct SourceListPageDescriptor<Query: Hashable & Sendable, Cursor: Sendable>: S
 ///
 /// 供「筛选菜单的数据与列表数据来自同一份响应」的来源使用：请求与解析都只做一次，
 /// 菜单项随首屏一起交给页面，不再让菜单单独请求（`SourceToolbarMenuItems.firstPage`）。
-struct SourceListPageLoad<Cursor: Sendable>: Sendable {
+struct SourceListPageLoad<Item: ComicCardPresentable, Cursor: Sendable>: Sendable {
     /// 本页的列表内容与续页规则。
-    let slice: ComicPageSlice<Cursor>
+    let slice: PageSlice<Item, Cursor>
 
     /// 本页响应里可用于构建筛选菜单的数据；键是菜单 id，空表示本页没有菜单数据。
     ///
     /// 键必须是同一描述里声明为 `.firstPage` 的菜单 id；来源拼错时页面模型在 Debug 直接暴露。
     let menuItems: [String: [SelectionMenuItem]]
 
-    init(slice: ComicPageSlice<Cursor>, menuItems: [String: [SelectionMenuItem]] = [:]) {
+    init(slice: PageSlice<Item, Cursor>, menuItems: [String: [SelectionMenuItem]] = [:]) {
         self.slice = slice
         self.menuItems = menuItems
     }

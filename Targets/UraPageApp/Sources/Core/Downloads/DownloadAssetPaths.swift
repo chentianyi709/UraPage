@@ -4,7 +4,7 @@ import Synchronization
 
 /// 下载资产的路径规则（纯计算 + 目录创建）。
 ///
-/// 目录名一律用来源身份的摘要，不含来源原文；下载页和封面先写入独占临时文件，
+/// 一级目录使用来源原始标识，作品与章节目录名用身份摘要、不含用户可见文本；下载页和封面先写入独占临时文件，
 /// 处理后写入正式章节目录，再由资产库按 manifest 索引。
 enum DownloadAssetPaths {
     private static let baseURL = Mutex<URL?>(nil)
@@ -62,14 +62,9 @@ enum DownloadAssetPaths {
     /// 作品封面文件 URL；封面引用的 `ownerID` 就是作品 ID。
     static func coverURL(for reference: ComicImageReference) throws -> URL {
         let directory = try comicDirectory(sourceID: reference.sourceID.rawValue, comicID: reference.ownerID)
-        let url = directory
+        return directory
             .appending(path: coverRelativePath(for: reference), directoryHint: .notDirectory)
             .resolvingSymlinksInPath()
-        guard isContained(url, in: directory) else {
-            throw DownloadAssetError.unsafeRelativePath
-        }
-
-        return url
     }
 
     /// 作品目录（原始标识版本）：`<来源>/<作品摘要>/`；来源不可识别时仍可定位旧资产的目录。
@@ -125,14 +120,10 @@ enum DownloadAssetPaths {
     /// 章节清单文件 URL。
     static func manifestURL(for chapter: ChapterIdentity) throws -> URL {
         let directory = try chapterDirectory(for: chapter)
-        let url = directory.appending(path: "manifest.json", directoryHint: .notDirectory)
+        return directory
+            .appending(path: "manifest.json", directoryHint: .notDirectory)
             .resolvingSymlinksInPath()
             .standardizedFileURL
-        guard isContained(url, in: directory.resolvingSymlinksInPath().standardizedFileURL) else {
-            throw DownloadAssetError.unsafeRelativePath
-        }
-
-        return url
     }
 
     /// 页文件名：`<序号>-<pageID 摘要>.bin`。

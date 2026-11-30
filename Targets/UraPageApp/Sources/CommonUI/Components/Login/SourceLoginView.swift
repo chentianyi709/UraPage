@@ -1,19 +1,15 @@
 import SwiftUI
 import UIKit
 
-/// 登录表单第一项凭证的输入语义（账号或邮箱）；不包含任何来源分支。
+/// 登录表单第一项凭证的输入语义（账号）；不包含任何来源分支。
 enum SourceLoginIdentifierKind {
-    /// 账号／用户名（禁漫、绅士、哔咔）。
+    /// 账号／用户名（三来源都使用账号语义）。
     case username
-
-    /// 邮箱（表单支持的凭证类型；当前无来源使用）。
-    case email
 
     /// 输入框标题与无障碍名称。
     var title: String {
         switch self {
         case .username: "账号"
-        case .email: "邮箱"
         }
     }
 
@@ -21,15 +17,13 @@ enum SourceLoginIdentifierKind {
     var textContentType: UITextContentType {
         switch self {
         case .username: .username
-        case .email: .emailAddress
         }
     }
 
-    /// 邮箱使用专用键盘，账号保持普通键盘。
+    /// 账号使用普通键盘。
     var keyboardType: UIKeyboardType {
         switch self {
         case .username: .default
-        case .email: .emailAddress
         }
     }
 }

@@ -176,7 +176,12 @@ final class ComicDownloadController {
 
         case .failed:
             Task {
-                await manager.retry(identity)
+                do {
+                    try await manager.retry(identity)
+                } catch {
+                    ToastCenter.shared.show("重试下载失败，请稍后重试", type: .error)
+                }
+
                 await refresh()
             }
         }

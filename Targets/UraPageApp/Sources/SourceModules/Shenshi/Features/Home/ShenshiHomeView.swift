@@ -52,7 +52,7 @@ struct ShenshiHomeView: View {
     }
 
     /// 点击卡片：push 本源漫画详情，跨来源转换由导航入口统一处理。
-    private func open(_ item: ComicListItem) {
+    private func open(_ item: ShenshiListItem) {
         shell.navigator.push(ShenshiRoute.detail(item.identity))
     }
 

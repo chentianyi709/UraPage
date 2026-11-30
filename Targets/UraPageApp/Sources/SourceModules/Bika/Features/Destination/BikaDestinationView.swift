@@ -13,7 +13,7 @@ struct BikaDestinationView: View {
             BikaComicDetailView(identity: route.identity, mode: route.mode)
 
         case let .reader(input):
-            BikaReaderView(input: input)
+            SourceReaderPage(input: input)
 
         case let .uploaderComics(id, name):
             // 上传者作品：普通分页列表页，标题用上传者展示名。

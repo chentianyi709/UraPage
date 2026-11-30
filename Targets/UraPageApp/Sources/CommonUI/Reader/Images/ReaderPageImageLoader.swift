@@ -88,11 +88,6 @@ final nonisolated class ReaderPageImageLoader: Sendable {
         onImagePrepared: @escaping ImagePresenter,
     ) async throws {
         try Task.checkCancellation()
-        AppLogger.debug(
-            "Reader 开始获取在线页面，chapterID=\(page.identity.chapter.chapterID)，chapterPage=\(page.index + 1)",
-            category: "Reader.Page",
-        )
-
         #if DEBUG
             let clock = ContinuousClock()
         #endif
@@ -134,13 +129,6 @@ final nonisolated class ReaderPageImageLoader: Sendable {
                     processedPage,
                     forKey: cacheKey,
                 )
-
-                #if DEBUG
-                    AppLogger.debug(
-                        "Reader 页面加载完成，chapterID=\(page.identity.chapter.chapterID)，chapterPage=\(page.index + 1)，decodeMs=\(Self.milliseconds(processedPage.decodingDuration))",
-                        category: "Reader.Page",
-                    )
-                #endif
             }
         } catch is CancellationError {
             throw CancellationError()
@@ -163,11 +151,6 @@ final nonisolated class ReaderPageImageLoader: Sendable {
         onImagePrepared: @escaping ImagePresenter,
     ) async throws {
         try Task.checkCancellation()
-        AppLogger.debug(
-            "Reader 开始读取本地资产，chapterID=\(page.identity.chapter.chapterID)，chapterPage=\(page.index + 1)",
-            category: "Reader.Page",
-        )
-
         do {
             let sourcePayload = try await payload(page)
             try Task.checkCancellation()

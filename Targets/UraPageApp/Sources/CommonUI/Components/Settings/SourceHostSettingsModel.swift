@@ -57,10 +57,11 @@ final class SourceHostSettingsModel {
         services: some SourceHostSettingsProviding,
         onHostSelected: (@Sendable () async -> Void)? = nil,
     ) {
+        let hostSettings = services.hostSettings
         self.init(
-            loadSnapshot: { try await services.hostSelectionSnapshot() },
+            loadSnapshot: { try await hostSettings.snapshot() },
             selectHost: { baseURL in
-                let snapshot = try await services.selectHost(baseURL: baseURL)
+                let snapshot = try await hostSettings.select(baseURL: baseURL)
                 await onHostSelected?()
                 return snapshot
             },

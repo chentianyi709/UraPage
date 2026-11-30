@@ -13,7 +13,7 @@ func makeBikaComicPage(
 
     return BikaComicPage(
         items: SourceItemMapping.compactMap(response.docs, category: "Bika.ComicList") { comic in
-            makeBikaComicListItem(from: comic)
+            makeBikaListItem(from: comic)
         },
         page: response.page,
         totalPages: response.pages,

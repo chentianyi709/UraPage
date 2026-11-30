@@ -1,4 +1,5 @@
 import Foundation
+import ReerCodable
 import Synchronization
 
 /// 普通图片使用首次资源解析固定的浏览画质；明确标记固定画质的引用按其自身规则请求。
@@ -99,4 +100,14 @@ final class BikaImageRequestContext: Sendable {
             return currentQuality
         }
     }
+}
+
+/// 解码哔咔普通图片 locator 共同使用的文件服务字段。
+@Decodable
+struct BikaImageDTO: Decodable, ReerCodableDelegate, Sendable {
+    /// 图片文件服务地址；映射层据此组合完整直连地址。
+    let fileServer: String
+
+    /// 图片在文件服务上的相对路径。
+    let path: String
 }

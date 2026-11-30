@@ -5,7 +5,7 @@ import SwiftUI
 /// 复用公共网格度量与卡片；分区标题按来源解析出的 typed 跳转语义决定是否可点。
 struct ShenshiHomeSectionsView: View {
     let sections: [ShenshiHomeSection]
-    let onSelectComic: (ComicListItem) -> Void
+    let onSelectComic: (ShenshiListItem) -> Void
 
     /// 点击带更新语义的分区标题；`nil` 表示全部更新。
     let onSelectUpdates: (Int?) -> Void

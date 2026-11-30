@@ -16,7 +16,7 @@ struct ShenshiHomeSection: Identifiable, Hashable, Sendable {
     let title: String
 
     /// 按网页顺序解析成功的前六个漫画；静态分区不做去重。
-    let items: [ComicListItem]
+    let items: [ShenshiListItem]
 
     /// 由 Source Target 从分区标题链接解析出的 typed 导航语义。
     let navigation: ShenshiHomeSectionNavigation

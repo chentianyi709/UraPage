@@ -21,7 +21,7 @@ struct SourceLoginContent {
 
 /// 页面的访问要求：公开内容或需要登录。
 ///
-/// 由来源声明：二级页走 `SourceExperienceModule.defaultAccessRequirement` 声明一次，
+/// 由来源声明：二级页走 `SourceExperienceModule.accessPolicy.route` 声明一次，
 /// Tab 侧在 `SourceTabContainer.accessRequirement` 闭包里引用同一份本源规则；
 /// App 统一门禁读取（`SourceAccessGate`），门禁不判断来源与业务，只按声明渲染。
 /// 离线路由只读本机资产，由公共边界自动按 `.publicContent` 处理，来源不需要声明。
@@ -41,7 +41,9 @@ enum SourceAccessRequirement {
 }
 
 extension EnvironmentValues {
-    /// 当前来源的账号访问事实；由来源体验根安装（`SourceExperienceModule.root`），
-    /// 供根页面头像按登录态着色。匿名来源为 `nil`。
-    @Entry var sourceAccountAccess: (any SourceAccessProvider)?
+    /// 当前来源的账号访问事实；由 `SourceRuntimeEnvironment` 提供，供根页面头像按登录态着色。
+    /// 匿名来源为 `nil`。
+    var sourceAccountAccess: (any SourceAccessProvider)? {
+        sourceRuntime.accountAccess
+    }
 }

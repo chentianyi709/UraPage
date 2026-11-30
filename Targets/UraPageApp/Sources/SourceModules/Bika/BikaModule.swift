@@ -5,9 +5,8 @@ import SwiftUI
 struct BikaModule: SourceExperienceModule {
     let services = BikaServices()
 
-    var defaultTab: BikaTab {
-        .home
-    }
+    /// 显式声明本源 Tab 类型，供协议关联类型推导（页面与访问策略都使用它）。
+    typealias Tab = BikaTab
 
     var servicesKey: WritableKeyPath<EnvironmentValues, BikaServices?> {
         \.bikaServicesStorage
@@ -28,20 +27,18 @@ struct BikaModule: SourceExperienceModule {
         services.account.access
     }
 
-    func makeExperience(
-        navigation: SourceNavigationState,
-        resources: ExperienceResources,
-    ) -> BikaExperience {
-        BikaExperience(
-            navigation: navigation,
-            resources: resources,
-            browsingImages: services.makeBrowsingImages(),
+    /// 本源访问策略：Tab 与二级页共用同一份 `BikaAccess` 规则。
+    /// 只有本地书架公开，其余 Tab 默认需要登录；新增 Tab 自动继承需要登录。
+    var accessPolicy: SourceAccessPolicy<BikaTab> {
+        SourceAccessPolicy(
+            tab: { tab in BikaAccess.requirement(for: tab, access: services.account.access) },
+            route: BikaAccess.protectedRequirement(access: services.account.access),
         )
     }
 
-    /// 体验根视图：只安装本源独有的体验状态，通用依赖由协议边界统一安装。
-    func makeRoot(experience: BikaExperience) -> some View {
-        BikaRootView(experience: experience)
+    /// 体验根视图：通用依赖与体验对象由宿主统一安装，本源只提供 Tab 壳与访问策略。
+    func makeRoot(experience: SourceExperience) -> some View {
+        BikaRootView(experience: experience, accessPolicy: accessPolicy)
     }
 
     /// 来源设置弹窗（App 级路由呈现）：分页仍用公共默认（个人中心／漫画源设置＋固定最后的通用设置），
@@ -76,14 +73,5 @@ struct BikaModule: SourceExperienceModule {
             // 本源没有这个维度的列表页（例如来源升级后移除的维度）。
             throw ComicSourceError.invalidIdentity
         }
-    }
-
-    /// 本源在线内容的统一访问要求：整个来源只声明这一次；二级页由公共边界套用，
-    /// Tab 侧在 `BikaRootView` 的 `accessRequirement` 闭包里引用同一份本源规则（`BikaAccess`）。
-    ///
-    /// 离线详情与离线 Reader 由公共边界按 `BikaRoute.usesLocalAssetsOnly` 放行，
-    /// 这里不需要再列离线路由，新增二级页也不需要回来补门禁。
-    var defaultAccessRequirement: SourceAccessRequirement {
-        BikaAccess.protectedRequirement(access: services.account.access)
     }
 }

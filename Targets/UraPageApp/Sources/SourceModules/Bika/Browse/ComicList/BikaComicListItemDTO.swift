@@ -14,4 +14,8 @@ struct BikaComicListItemDTO: Decodable, ReerCodableDelegate, Sendable {
 
     /// 封面文件服务信息。
     let thumb: BikaImageDTO
+
+    /// 服务端完结标记；部分列表接口不返回该字段，按未完结处理。
+    @DecodingDefault(false)
+    let finished: Bool
 }

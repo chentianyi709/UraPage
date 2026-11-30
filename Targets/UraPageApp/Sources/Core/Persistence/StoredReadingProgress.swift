@@ -4,8 +4,7 @@ import SwiftData
 /// 每个作品与内容模式组合保存一条最新阅读位置和展示快照。
 ///
 /// 在线与离线进度互不覆盖：`contentModeRawValue` 参与唯一约束，读取时按模式筛选。
-/// 书架展示的作者与下载记录用同一种存法（`MultiValueText` 连接的文本列），
-/// 不再是不可查询的数组属性。
+/// 书架展示的作者与下载记录用同一种存法（`MultiValueText` 连接的文本列）。
 @Model
 final class StoredReadingProgress {
     // 一部作品在一个内容模式下只有一条进度。`#Unique` 自带唯一索引，单条读取直接走它。

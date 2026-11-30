@@ -13,21 +13,21 @@ final class BikaHomeModel {
     struct LatestQuery: Hashable, Sendable {}
 
     /// 随机本子的一次性加载（单批、不分页）；与最近更新各自加载。
-    let randomComics: SourceValueLoadModel<[ComicListItem]>
+    let randomComics: SourceValueLoadModel<[BikaListItem]>
 
     /// 最近更新的分页执行器；首屏、续载、重试与跨页去重都由公共实现承担。
-    let recentlyUpdated: ComicPagingModel<LatestQuery, Int>
+    let recentlyUpdated: PagingModel<BikaListItem, LatestQuery, Int>
 
     init(services: BikaServices) {
         randomComics = SourceValueLoadModel(logCategory: "Bika.Home") {
             try await services.randomComics()
         }
 
-        recentlyUpdated = ComicPagingModel(loadPage: { _, cursor in
+        recentlyUpdated = PagingModel<BikaListItem, LatestQuery, Int>(loadPage: { _, cursor in
             // 哔咔返回总页数，用它判断是否还有下一页；页码从 1 开始。
             let page = try await services.recentlyUpdatedComics(page: cursor ?? 1)
 
-            return ComicPageSlice(
+            return PageSlice(
                 items: page.items,
                 continuation: .whileMakingProgress(
                     cursor: page.page + 1,
@@ -39,16 +39,11 @@ final class BikaHomeModel {
 
     // MARK: - 展示派生
 
-    /// 页面首屏阶段：只用于整页骨架、整页失败与空态。
+    /// 页面首屏阶段：只用于整页骨架与空态。
     ///
-    /// 任一分区有结果就进入内容态，由内容视图按各分区自己的阶段显示内容或骨架；
-    /// 两个分区都失败才整页失败（此时一个重试按钮同时重发两个请求）。
+    /// 两个分区各自失败、各自重试，任何组合下都不合并成整页失败：
+    /// 任一分区已有结果就进入内容态，失败的分区在原地显示失败块。
     var loadState: InitialLoadState<SourceLoadDisplayError> {
-        if case let .failed(randomError) = randomComics.loadState,
-           case .failed = recentlyUpdated.loadState {
-            return .failed(randomError)
-        }
-
         if isAwaitingFirstResult {
             return .loading
         }

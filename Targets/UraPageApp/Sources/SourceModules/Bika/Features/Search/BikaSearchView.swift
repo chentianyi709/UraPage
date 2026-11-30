@@ -15,7 +15,7 @@ struct BikaSearchView: View {
     @State private var model: BikaSearchModel?
 
     /// 本源搜索历史（与其它来源分开）。
-    @State private var history: SearchHistoryViewModel?
+    @State private var searchHistory: SearchHistorySupport?
 
     /// 打开筛选 Sheet 时的条件快照（与旧项目一致：用值驱动弹窗，闭包不读状态 owner）。
     @State private var filterDraft: BikaSearchFilterDraft?
@@ -43,32 +43,25 @@ struct BikaSearchView: View {
                 }
             },
             idle: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if let model {
-                            SourceHotSearchTermsView(
-                                title: "热门搜索",
-                                model: model.recommendations,
-                                onSelect: model.selectRecommendation,
-                            )
-                        }
-
-                        if let history, !history.isEmpty {
-                            SearchHistorySection(history: history, onSelect: runSearch)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+                if let model, let history = searchHistory?.model {
+                    SourceSearchIdleContent(
+                        hotSearchTitle: "热门搜索",
+                        recommendations: model.recommendations,
+                        history: history,
+                        onSelectRecommendation: model.selectRecommendation,
+                        onSelectHistory: runSearch,
+                    )
                 }
-                .scrollIndicators(.hidden)
             },
             results: {
                 if let model, let query = model.query {
                     PagedComicListView(
-                        emptyTitle: "暂无搜索结果",
-                        emptyMessage: "换个关键词或筛选条件试试",
-                        emptyIllustration: .search,
-                        failureTitle: "搜索失败",
+                        text: ListText(
+                            emptyTitle: "暂无搜索结果",
+                            emptyMessage: "换个关键词或筛选条件试试",
+                            emptyIllustration: .search,
+                            failureTitle: "搜索失败",
+                        ),
                         model: model.paging,
                         query: query,
                         onSelect: open,
@@ -86,7 +79,7 @@ struct BikaSearchView: View {
         .task {
             prepareModelIfNeeded()
             model?.loadRecommendationsIfNeeded()
-            await prepareHistoryIfNeeded()
+            await prepareSearchHistory()
         }
     }
 
@@ -104,19 +97,16 @@ struct BikaSearchView: View {
 
     /// 记录刚提交的关键词（空串由 store 忽略）；提交后 `searchText` 已是整理后的关键词。
     private func recordCurrentQuery() {
-        guard let history else { return }
-
-        let query = model?.searchText ?? ""
-        Task { await history.record(query) }
+        searchHistory?.record(model?.searchText ?? "")
     }
 
     /// 首次展示时创建本源搜索历史并读取。
-    private func prepareHistoryIfNeeded() async {
-        if history == nil {
-            history = SearchHistoryViewModel(store: historyStore, sourceID: descriptor.sourceID)
+    private func prepareSearchHistory() async {
+        if searchHistory == nil {
+            searchHistory = SearchHistorySupport(store: historyStore, sourceID: descriptor.sourceID)
         }
 
-        await history?.load()
+        await searchHistory?.prepare()
     }
 
     /// 分类筛选入口：有筛选时用实心圆图标与品牌色（旧项目同款状态提示）。
@@ -196,7 +186,7 @@ struct BikaSearchView: View {
     }
 
     /// 点结果卡片：push 本源漫画详情，跨来源转换由导航入口统一处理。
-    private func open(_ item: ComicListItem) {
+    private func open(_ item: BikaListItem) {
         shell.navigator.push(BikaRoute.detail(item.identity))
     }
 }

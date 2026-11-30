@@ -71,7 +71,7 @@ private func makeBikaCommentDateText(
         return value
     }
 
-    return CommentDateText.formatted(date)
+    return RelativeDateText.formatted(date, style: .comment)
 }
 
 /// 单页映射专用解析器：不在并发请求之间共享可变 Formatter。

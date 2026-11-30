@@ -8,8 +8,7 @@ extension DownloadPersistence {
     ///
     /// 已完成、排队、下载、暂停中的章节不因重复入队被打断；失败章节视为重试重新排队。
     func upsert(requests: [DownloadChapterRequest], now: Date) throws {
-        guard !requests.isEmpty else { return }
-
+        // 空请求由唯一调用方 `DownloadManager.enqueue` 提前返回，这里不再重复判断。
         do {
             let requestsByComic = Dictionary(grouping: requests, by: \.identity.comic)
             let encoder = JSONEncoder()

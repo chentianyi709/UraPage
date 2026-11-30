@@ -1,13 +1,13 @@
 import Foundation
 
-/// 描述绅士 Host 准备过程中可能发生的源内错误。
+/// 绅士 Host 配置解析失败的原因。
 enum ShenshiHostResolutionError: Error {
-    /// 所有发布页均请求失败、返回重定向，或响应为空、不是 UTF-8 HTML。
+    /// 所有配置均请求失败、返回重定向，或响应为空。
     case invalidBootstrapResponse
 
-    /// 发布页 HTML 无法解析为可查询的文档。
-    case invalidBootstrapHTML
+    /// 配置 JSON 无法解码，或结构不符合 `sites[].url` 约定。
+    case invalidBootstrapConfig
 
-    /// 发布页没有包含任何带“最新地址”标记且能转换成 URL 的地址。
+    /// 配置里没有包含任何可转换为 https 地址的线路。
     case emptyHostList
 }

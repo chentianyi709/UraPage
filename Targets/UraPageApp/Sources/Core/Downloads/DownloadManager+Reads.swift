@@ -56,10 +56,10 @@ extension DownloadManager {
     }
 
     private func currentSummary(_ summary: DownloadedComicSummary) -> DownloadedComicSummary {
-        if let runtime = runtimes[summary.identity] {
+        if let runtime = runRegistry.runtime(summary.identity) {
             return makeSummary(from: runtime)
         }
-        if pendingRuns.contains(summary.identity) || startingWorks.contains(summary.identity) {
+        if runRegistry.pendingRuns.contains(summary.identity) || runRegistry.isStarting(summary.identity) {
             return summary.replacingState(.queued)
         }
 

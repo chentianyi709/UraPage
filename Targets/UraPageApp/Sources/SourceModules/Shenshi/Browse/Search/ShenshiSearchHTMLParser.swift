@@ -3,7 +3,7 @@ import SwiftSoup
 /// 将绅士移动端搜索结果 HTML 解析为普通漫画列表。
 enum ShenshiSearchHTMLParser {
     /// 按网页顺序读取当前搜索页的全部可用卡片。
-    static func items(from html: String) throws -> [ComicListItem] {
+    static func items(from html: String) throws -> [ShenshiListItem] {
         do {
             let document = try SwiftSoup.parse(html)
             return try ShenshiComicListItemHTMLParser.items(in: document)

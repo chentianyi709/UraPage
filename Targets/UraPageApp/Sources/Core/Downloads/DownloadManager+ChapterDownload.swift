@@ -6,7 +6,7 @@ extension DownloadManager {
     /// 按目录顺序逐章下载；用户暂停、Host 重启或没有排队章节时结束本轮。
     func downloadAll(_ comic: ComicIdentity) async {
         while true {
-            guard let runtime = runtimes[comic], !isRunStopped(comic) else { return }
+            guard let runtime = runRegistry.runtime(comic), !isRunStopped(comic) else { return }
             guard let index = runtime.chapters.firstIndex(where: { $0.state == .queued }) else {
                 return
             }
@@ -22,12 +22,13 @@ extension DownloadManager {
     /// 返回 `true` 表示本章已给出结论（完成／失败），调度继续下一章；
     /// 返回 `false` 表示本轮中止（用户暂停、Host 重启、已被接管或启动写入失败），由 `downloadAll` 结束。
     private func downloadChapter(_ comic: ComicIdentity, index: Int) async -> Bool {
-        guard let runtime = runtimes[comic], runtime.chapters.indices.contains(index) else { return false }
+        guard let runtime = runRegistry.runtime(comic),
+              runtime.chapters.indices.contains(index) else { return false }
 
         let identity = runtime.chapters[index].identity
         let jobID = UUID()
         // 在打开章节前固定 Host 代次：旧 run 的页传输只与同代次合并，不污染切换后的新任务。
-        let hostGeneration = hostGenerations[comic.sourceID, default: 0]
+        let hostGeneration = runRegistry.hostGeneration(for: comic.sourceID)
         guard await beginChapter(identity, comic: comic, index: index, jobID: jobID) else {
             return false
         }
@@ -151,20 +152,24 @@ extension DownloadManager {
                 "下载章节启动状态写入失败，chapterID=\(identity.chapterID)，errorType=\(String(reflecting: type(of: error)))",
                 category: "App.Download",
             )
+            // 库里的行仍可能停在 queued／downloading：运行时标失败给用户重试入口，
+            // 下一次 requestRun／retry 会把无主行归一化后重新调度。
+            updateChapterStateAfterRun(comic: comic, index: index, state: .failed)
             return false
         }
-        guard didStart, !isRunStopped(comic),
-              var runtime = runtimes[comic],
-              runtime.chapters.indices.contains(index)
-        else {
-            // 已被暂停或其它任务接管，跳过本章。
-            return false
-        }
+        guard didStart else { return false }
 
-        runtime.chapters[index].state = .downloading
-        runtimes[comic] = runtime
-        publishStructural(progress: makeSummary(from: runtime))
-        return true
+        // 已被暂停或其它任务接管时 mutate 返回 false，跳过本章。
+        let started = mutateChapterRuntime(comic: comic, index: index) { chapter in
+            chapter.state = .downloading
+        }
+        if started {
+            AppLogger.debug(
+                "下载章节开始，chapterID=\(identity.chapterID)，index=\(index)",
+                category: "App.Download",
+            )
+        }
+        return started
     }
 
     /// 设置当前章节的单位分母与已计数；运行已停止或运行时失效时返回 `false`。
@@ -174,29 +179,17 @@ extension DownloadManager {
         completed: Int,
         total: Int,
     ) -> Bool {
-        guard !isRunStopped(comic),
-              var runtime = runtimes[comic],
-              runtime.chapters.indices.contains(index)
-        else { return false }
-
-        runtime.chapters[index].totalUnitCount = total
-        runtime.chapters[index].completedUnitCount = completed
-        runtimes[comic] = runtime
-        publishStructural(progress: makeSummary(from: runtime))
-        return true
+        mutateChapterRuntime(comic: comic, index: index) { chapter in
+            chapter.totalUnitCount = total
+            chapter.completedUnitCount = completed
+        }
     }
 
     /// 章节进度前进一个单位并广播；运行已停止或运行时失效时返回 `false`。
     func advanceChapterUnit(comic: ComicIdentity, index: Int) -> Bool {
-        guard !isRunStopped(comic),
-              var runtime = runtimes[comic],
-              runtime.chapters.indices.contains(index)
-        else { return false }
-
-        runtime.chapters[index].completedUnitCount += 1
-        runtimes[comic] = runtime
-        publishProgress(makeSummary(from: runtime))
-        return true
+        mutateChapterRuntime(comic: comic, index: index, publishesProgressOnly: true) { chapter in
+            chapter.completedUnitCount += 1
+        }
     }
 
     /// 读取 manifest 中登记的页面索引；清单缺失或损坏时返回空（按重下处理）。
@@ -243,6 +236,7 @@ extension DownloadManager {
                 "下载章节最终状态写入失败，chapterID=\(identity.chapterID)，errorType=\(String(reflecting: type(of: error)))",
                 category: "App.Download",
             )
+            updateChapterStateAfterRun(comic: comic, index: index, state: .failed)
             return
         }
         guard didWrite else { return }
@@ -253,6 +247,10 @@ extension DownloadManager {
         }
 
         updateChapterStateAfterRun(comic: comic, index: index, state: state)
+        AppLogger.debug(
+            "下载章节结束，chapterID=\(identity.chapterID)，index=\(index)，state=\(state.rawValue)",
+            category: "App.Download",
+        )
     }
 
     /// 标记章节失败并广播；保留已落盘页供重试补齐，jobID 已失效时不改写运行时状态。
@@ -266,11 +264,35 @@ extension DownloadManager {
     }
 
     private func updateChapterStateAfterRun(comic: ComicIdentity, index: Int, state: DownloadState) {
-        guard var runtime = runtimes[comic], runtime.chapters.indices.contains(index) else { return }
+        mutateChapterRuntime(comic: comic, index: index) { chapter in
+            chapter.state = state
+        }
+    }
 
-        runtime.chapters[index].state = state
-        runtimes[comic] = runtime
-        publishStructural(progress: makeSummary(from: runtime))
+    /// 在运行时存在且本轮未被停止时修改章节并广播；返回是否真的写入。
+    ///
+    /// 章节开始、单位进度与最终状态共用同一份「运行停止/运行时存在/索引有效」守卫，
+    /// 避免每个写点手写一遍并漏掉广播口径（进度事件 vs 结构事件）。
+    @discardableResult
+    private func mutateChapterRuntime(
+        comic: ComicIdentity,
+        index: Int,
+        publishesProgressOnly: Bool = false,
+        _ mutate: (inout ChapterRuntime) -> Void,
+    ) -> Bool {
+        guard !isRunStopped(comic),
+              var runtime = runRegistry.runtime(comic),
+              runtime.chapters.indices.contains(index)
+        else { return false }
+
+        mutate(&runtime.chapters[index])
+        runRegistry.setRuntime(runtime, for: comic)
+        if publishesProgressOnly {
+            publishProgress(makeSummary(from: runtime))
+        } else {
+            publishStructural(progress: makeSummary(from: runtime))
+        }
+        return true
     }
 
     /// 打开指定章节；Reader 与下载共用同一来源章节入口。
