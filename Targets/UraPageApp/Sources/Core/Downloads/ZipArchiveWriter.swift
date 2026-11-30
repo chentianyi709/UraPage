@@ -216,12 +216,13 @@ final class ZipArchiveWriter {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        // 年份按 ZIP DOS 规范钳制到 1980–2107；其余分量由有效 Date 经日历取出，天然合法。
         let year = min(max(components.year ?? 1980, 1980), 2107)
-        let month = min(max(components.month ?? 1, 1), 12)
-        let day = min(max(components.day ?? 1, 1), 31)
-        let hour = min(max(components.hour ?? 0, 0), 23)
-        let minute = min(max(components.minute ?? 0, 0), 59)
-        let second = min(max(components.second ?? 0, 0), 59)
+        let month = components.month ?? 1
+        let day = components.day ?? 1
+        let hour = components.hour ?? 0
+        let minute = components.minute ?? 0
+        let second = components.second ?? 0
 
         let dosDate = UInt16((year - 1980) << 9 | month << 5 | day)
         let dosTime = UInt16(hour << 11 | minute << 5 | second / 2)
