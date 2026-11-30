@@ -22,19 +22,29 @@ extension DownloadManager {
         changeContinuations[id] = nil
     }
 
-    /// 结构变化（作品集合或作品／章节状态变化）：递增版本并广播，消费方据此重读状态。
+    /// 状态变化：递增版本并广播；消费方可以原地替换 summary，不必重读分页。
     func publishStructural(progress: DownloadedComicSummary? = nil) {
         structuralRevision &+= 1
-        emit(progress: progress)
+        emit(progress: progress, isMembershipChange: false)
+    }
+
+    /// 列表成员变化（新增／删除作品）：消费方必须重读已加载窗口。
+    func publishMembershipChange() {
+        structuralRevision &+= 1
+        emit(progress: nil, isMembershipChange: true)
     }
 
     /// 纯进度更新（逐页）：不递增版本，只刷新可直接套用的展示（列表百分比）。
     func publishProgress(_ summary: DownloadedComicSummary) {
-        emit(progress: summary)
+        emit(progress: summary, isMembershipChange: false)
     }
 
-    private func emit(progress: DownloadedComicSummary?) {
-        let change = DownloadChange(revision: structuralRevision, progress: progress)
+    private func emit(progress: DownloadedComicSummary?, isMembershipChange: Bool) {
+        let change = DownloadChange(
+            revision: structuralRevision,
+            progress: progress,
+            isMembershipChange: isMembershipChange,
+        )
         for continuation in changeContinuations.values {
             continuation.yield(change)
         }

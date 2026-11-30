@@ -10,6 +10,9 @@ enum DownloadRemovalError: Error, Equatable, Sendable {
     /// 该作品还有入队写入未收尾，暂不能删除。
     case enqueueInProgress
 
+    /// 该作品正在登记离线阅读／导出 lease，暂不能删除。
+    case leaseInProgress
+
     /// 删除前无法把在途任务稳定落为暂停状态，已放弃本次删除。
     case failedToStopTasks
 
@@ -21,6 +24,9 @@ enum DownloadRemovalError: Error, Equatable, Sendable {
 
         case .enqueueInProgress:
             "正在加入下载队列，请稍后重试"
+
+        case .leaseInProgress:
+            "有作品正在打开或导出，请稍后重试"
 
         case .failedToStopTasks:
             "无法停止下载任务，请稍后重试"
@@ -39,6 +45,7 @@ extension DownloadManager {
         switch removalGate.beginRemove(comic) {
         case .started: break
         case .enqueuingInProgress: throw DownloadRemovalError.enqueueInProgress
+        case .leaseInProgress: throw DownloadRemovalError.leaseInProgress
         case .operationInProgress: throw DownloadRemovalError.operationInProgress
         }
         defer { removalGate.endRemove(comic) }
@@ -112,7 +119,7 @@ extension DownloadManager {
 
         discardRuntimeState(for: comic)
         runRegistry.removePause(comic)
-        publishStructural()
+        publishMembershipChange()
         AppLogger.info(
             "下载已删除，source=\(comic.sourceID.rawValue)，comic=\(comic.comicID)",
             category: "App.Download",
@@ -127,6 +134,9 @@ extension DownloadManager {
         state: RemovalResumeState,
     ) async {
         removalGate.endRemove(comic)
+        guard removalGate.beginRestore(comic) else { return }
+
+        defer { removalGate.endRestore(comic) }
         guard !state.wasPaused else { return }
         guard state.hadActiveTransfers || state.wasPending || state.wasStarting else { return }
 

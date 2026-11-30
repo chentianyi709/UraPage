@@ -17,8 +17,21 @@ extension DownloadManager {
             throw ComicSourceError.invalidIdentity
         }
 
+        // 先占位再登记 assetStore lease：删除入口看到占位会拒绝，避免检查后、登记前被删。
+        guard removalGate.beginAssetLease(identity.comic) else {
+            throw DownloadAssetError.assetLeased
+        }
+
+        defer { removalGate.endAssetLease(identity.comic) }
         await assetStore.acquireAssetLease(for: identity.comic, sessionID: readerSessionID)
-        return try await DownloadedSourceChapter(assetStore.downloadedChapter(for: record))
+
+        do {
+            return try await DownloadedSourceChapter(assetStore.downloadedChapter(for: record))
+        } catch {
+            // 句柄构建失败时不会进入 Reader 的关闭路径，必须在这里释放已登记的 lease。
+            await assetStore.releaseAssetLease(sessionID: readerSessionID)
+            throw error
+        }
     }
 
     /// 释放离线读取 lease；由 `ReaderDownloadedContent.close` 在会话内容任务结束后调用。
@@ -27,8 +40,14 @@ extension DownloadManager {
     }
 
     /// 登记导出的资产 lease：导出期间阻止「清除下载记录」与单作品删除移除正在读取的文件。
-    func acquireExportAssetLease(for comic: ComicIdentity, sessionID: UUID) async {
+    ///
+    /// 返回 `false` 表示作品正在删除或清空，导出应终止而不是在没有 lease 的情况下读资产。
+    func acquireExportAssetLease(for comic: ComicIdentity, sessionID: UUID) async -> Bool {
+        guard removalGate.beginAssetLease(comic) else { return false }
+
+        defer { removalGate.endAssetLease(comic) }
         await assetStore.acquireAssetLease(for: comic, sessionID: sessionID)
+        return true
     }
 
     /// 释放导出的资产 lease；导出成功、失败或取消后都必须调用。

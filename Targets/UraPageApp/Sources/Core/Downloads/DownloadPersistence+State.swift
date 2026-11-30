@@ -40,13 +40,38 @@ extension DownloadPersistence {
         try saveChanges()
     }
 
-    /// 启动对账后仍需下载的章节身份；中断阶段已先回退为排队状态。
-    func pendingChapters() throws -> [ChapterIdentity] {
+    /// 启动对账后仍需下载的作品；按 `addedAt` 升序返回，与入队时的 FIFO 尾追加顺序一致。
+    ///
+    /// 不能按章节行直接返回：章节行的 fetch 顺序不是入队顺序，重启后会把真实队列顺序打乱。
+    /// 先收集仍有 queued 章节的作品 key，再按作品行的 `addedAt` 排序。
+    func pendingWorkIdentities() throws -> [ComicIdentity] {
         let queued = DownloadState.queued.rawValue
-        let descriptor = FetchDescriptor<StoredDownloadChapter>(
-            predicate: #Predicate { $0.stateRawValue == queued },
+        let pendingChapters = try modelContext.fetch(
+            FetchDescriptor<StoredDownloadChapter>(
+                predicate: #Predicate { $0.stateRawValue == queued },
+            ),
         )
-        return try modelContext.fetch(descriptor).compactMap(\.chapterIdentity)
+        var pendingKeys: Set<DownloadWorkKey> = []
+        for chapter in pendingChapters {
+            guard let identity = chapter.chapterIdentity else { continue }
+
+            pendingKeys.insert(DownloadWorkKey(identity.comic))
+        }
+        guard !pendingKeys.isEmpty else { return [] }
+
+        let works = try modelContext.fetch(
+            FetchDescriptor<StoredDownloadWork>(
+                sortBy: [
+                    SortDescriptor(\StoredDownloadWork.addedAt, order: .forward),
+                    SortDescriptor(\StoredDownloadWork.sourceID, order: .forward),
+                    SortDescriptor(\StoredDownloadWork.comicID, order: .forward),
+                ],
+            ),
+        )
+        return works.compactMap { work in
+            let key = DownloadWorkKey(sourceID: work.sourceID, comicID: work.comicID)
+            return pendingKeys.contains(key) ? work.identity : nil
+        }
     }
 
     /// 挂起作品时同时暂停未完成封面；即使章节都已完成，暂停意图也会留在作品资产记录中。

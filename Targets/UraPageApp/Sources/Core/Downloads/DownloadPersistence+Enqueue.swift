@@ -11,6 +11,7 @@ extension DownloadPersistence {
         // 空请求由唯一调用方 `DownloadManager.enqueue` 提前返回，这里不再重复判断。
         do {
             let requestsByComic = Dictionary(grouping: requests, by: \.identity.comic)
+
             let encoder = JSONEncoder()
             for (comic, comicRequests) in requestsByComic {
                 let workKey = DownloadWorkKey(comic)
@@ -64,14 +65,12 @@ extension DownloadPersistence {
                         row.chapterIdentity.map { ($0, row) }
                     },
                 )
-                var didChangeTasks = existingWork == nil
                 for request in comicRequests {
                     let identity = request.identity
                     if let existing = existingChapters[identity] {
                         if existing.state == .failed {
                             existing.state = .queued
                             existing.jobID = nil
-                            didChangeTasks = true
                         }
                     } else {
                         let inserted = StoredDownloadChapter(
@@ -81,13 +80,9 @@ extension DownloadPersistence {
                         )
                         modelContext.insert(inserted)
                         existingChapters[identity] = inserted
-                        didChangeTasks = true
                     }
                 }
-                // 只有真正新增或重新排队章节时才刷新未完成组顺序；重复点击已下载作品不改变位置。
-                if let work = existingWork, didChangeTasks {
-                    work.sortAt = now
-                }
+                // 列表顺序只由 addedAt 决定；重复入队/继续/重试都不改位置。
                 markProjectionDirty(workKey)
             }
             try saveChanges()

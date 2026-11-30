@@ -10,4 +10,8 @@ struct DownloadChange: Sendable {
 
     /// 触发本次事件的作品进度快照；纯结构变化时为 `nil`。
     let progress: DownloadedComicSummary?
+
+    /// 是否是列表成员变化（新增／删除作品），而不是普通状态变化。
+    /// 下载页只需要为成员变化重读分页；状态变化可直接套用 progress 快照。
+    let isMembershipChange: Bool
 }

@@ -45,7 +45,7 @@ struct DownloadCoverOverlay: View {
         } else {
             ZStack {
                 Color.black.opacity(0.42)
-                ring
+                content
             }
             .clipShape(
                 RoundedRectangle(
@@ -63,35 +63,40 @@ struct DownloadCoverOverlay: View {
         return min(max(progress, 0), 1)
     }
 
-    private var ring: some View {
-        CoverProgressRing(progress: clampedProgress) {
-            center
+    /// 有进度的下载显示进度环；等待与失败没有进度，改成「图标在上、状态在下」两行，不画环。
+    @ContentBuilder
+    private var content: some View {
+        if summary.state == .queued {
+            statusStack(systemImage: "clock", title: "等待中")
+        } else if summary.state == .failed {
+            statusStack(systemImage: "arrow.clockwise", title: "下载失败")
+        } else if summary.state == .downloading {
+            ring {
+                downloadingCenter
+            }
+        } else if summary.state == .paused {
+            ring {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundStyle(Color.white)
+            }
         }
     }
 
-    @ContentBuilder
-    private var center: some View {
-        switch summary.state {
-        case .queued:
-            Text("等待中")
+    private func ring(@ContentBuilder center: () -> some View) -> some View {
+        CoverProgressRing(progress: clampedProgress, center: center)
+    }
+
+    /// 无进度状态的两行布局：图标在上（常规字重），状态文案在下。
+    private func statusStack(systemImage: String, title: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.system(size: 24))
+                .foregroundStyle(Color.white)
+
+            Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.white)
-
-        case .downloading:
-            downloadingCenter
-
-        case .paused:
-            Image(systemName: "play.fill")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Color.white)
-
-        case .failed:
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Color.white)
-
-        case .completed:
-            EmptyView()
         }
     }
 
