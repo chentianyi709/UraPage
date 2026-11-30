@@ -58,17 +58,19 @@ extension DownloadPersistence {
     private func fetchUnreadableWorks() throws
         -> (works: [StoredDownloadWork], workKeys: Set<DownloadWorkKey>) {
         let works = try modelContext.fetch(FetchDescriptor<StoredDownloadWork>())
-            .filter(Self.isUnreadable)
+            .filter { !isReadable($0) }
         return (
             works,
             Set(works.map { DownloadWorkKey(sourceID: $0.sourceID, comicID: $0.comicID) }),
         )
     }
 
-    /// 作品行是否无法读取：身份不可识别（来源被移除）或封面引用无法解码。
-    private static func isUnreadable(_ work: StoredDownloadWork) -> Bool {
-        work.identity == nil
-            || (try? JSONDecoder().decode(ComicImageSource.self, from: work.coverReferenceData)) == nil
+    /// 作品行是否可读：与列表读取共用同一投影组装，避免「列表静默跳过、清理却统计不到」。
+    ///
+    /// 身份／聚合状态／封面状态／封面引用任一不可读即视为无法读取；非法状态值的行也归入此类。
+    private func isReadable(_ work: StoredDownloadWork) -> Bool {
+        // makeSummary 返回 nil 与抛错都代表该行无法组装成展示值。
+        (try? makeSummary(work: work)) != nil
     }
 }
 

@@ -8,7 +8,7 @@ extension DownloadPersistence {
     func pendingCoverTransfer(for work: StoredDownloadWork) throws -> PendingCoverTransfer? {
         guard let identity = work.identity else { return nil }
 
-        let cover = try JSONDecoder().decode(ComicImageSource.self, from: work.coverReferenceData)
+        let cover = try decodeCoverReference(work.coverReferenceData)
         guard case .remote = cover else { return nil }
 
         return PendingCoverTransfer(identity: identity, cover: cover)
@@ -24,7 +24,7 @@ extension DownloadPersistence {
                 throw DownloadPersistenceError.missingComicRecord
             }
 
-            let currentCover = try JSONDecoder().decode(ComicImageSource.self, from: work.coverReferenceData)
+            let currentCover = try decodeCoverReference(work.coverReferenceData)
             guard work.coverState == .downloading,
                   currentCover == expectedCover
             else {
@@ -74,7 +74,7 @@ extension DownloadPersistence {
     ) throws -> Bool {
         guard let work = try fetchWork(for: comic),
               work.coverState == .downloading,
-              try JSONDecoder().decode(ComicImageSource.self, from: work.coverReferenceData) == expectedCover
+              try decodeCoverReference(work.coverReferenceData) == expectedCover
         else { return false }
 
         work.coverState = .failed

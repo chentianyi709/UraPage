@@ -2,7 +2,7 @@ import Foundation
 
 /// 阅读进度、跨来源历史查询与过期清理的进程级唯一入口。
 actor ReadingHistoryStore {
-    private var persistenceTask: Task<ReadingHistoryPersistence, any Error>?
+    private let persistenceLoader = PersistenceLoader { try await ReadingHistoryPersistence.makeDefault() }
 
     /// 当前保留天数；`nil` 表示不限制。由通用设置 owner 在启动与修改时写入。
     private var retentionDays: Int? = ReadingHistoryRetention.defaultValue.dayCount
@@ -73,19 +73,7 @@ actor ReadingHistoryStore {
     }
 
     private func persistence() async throws -> ReadingHistoryPersistence {
-        if let persistenceTask {
-            return try await persistenceTask.value
-        }
-        let task = Task {
-            try await ReadingHistoryPersistence.makeDefault()
-        }
-        persistenceTask = task
-        do {
-            return try await task.value
-        } catch {
-            persistenceTask = nil
-            throw error
-        }
+        try await persistenceLoader.value()
     }
 }
 

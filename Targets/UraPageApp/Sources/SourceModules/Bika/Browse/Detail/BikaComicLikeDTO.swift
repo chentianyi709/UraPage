@@ -11,3 +11,9 @@ enum BikaComicLikeAction: String, Decodable, Sendable {
 struct BikaComicLikeActionDTO: Decodable, ReerCodableDelegate, Sendable {
     let action: BikaComicLikeAction
 }
+
+/// 描述哔咔点赞切换接口确认后的最终作品状态。
+enum BikaComicLikeState: Equatable, Sendable {
+    case liked
+    case notLiked
+}

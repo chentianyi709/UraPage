@@ -102,7 +102,7 @@ final class AppDependencies {
         readingHistorySettings = ReadingHistorySettingsStore(historyStore: readingHistory)
         readerProgressRecorder = ReaderProgressRecorder(store: readingHistory)
 
-        AppLogger.debug(
+        AppLogger.info(
             "来源装配完成：\(plugins.map(\.descriptor.sourceID.rawValue).joined(separator: "、"))",
             category: "App.Startup",
         )

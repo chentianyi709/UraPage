@@ -76,7 +76,7 @@ enum ShenshiRankingHTMLParser {
                 return ShenshiRankingCategory(id: parentID, title: title, children: children)
             }
         } catch {
-            AppLogger.warning(
+            AppLogger.debug(
                 "排行榜分类解析失败，errorType=\(String(reflecting: type(of: error)))",
                 category: "Shenshi.Ranking",
             )

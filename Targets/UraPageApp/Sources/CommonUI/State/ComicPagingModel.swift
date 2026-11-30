@@ -199,7 +199,7 @@ final class PagingModel<Item: Identifiable & Sendable, Query: Equatable & Sendab
             // （如 Host 切换使旧 Session 的在途请求失效）。按不可用处理并保留重试入口，
             // 否则页面会停在骨架且没有可恢复的入口。
             loadState = .failed(.unavailable)
-            AppLogger.warning("首屏加载被来源取消，展示为不可用", category: comicPagingLogCategory)
+            AppLogger.debug("首屏加载被来源取消，展示为不可用", category: comicPagingLogCategory)
 
         case let .failure(error):
             let displayError = SourceLoadDisplayError(error)

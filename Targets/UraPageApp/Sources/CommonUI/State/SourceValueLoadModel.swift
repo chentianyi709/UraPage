@@ -78,7 +78,7 @@ final class SourceValueLoadModel<Value: Sendable> {
         // 页面销毁的取消已被 weak self 挡掉；能写回的是来源内部取消（如 Host 切换），
         // 按不可用处理并保留重试入口，避免页面停在骨架或空白。
         loadState = .failed(.unavailable)
-        AppLogger.warning("加载被来源取消，展示为不可用", category: logCategory)
+        AppLogger.debug("加载被来源取消，展示为不可用", category: logCategory)
     }
 
     private func finishLoading(with value: Value) {

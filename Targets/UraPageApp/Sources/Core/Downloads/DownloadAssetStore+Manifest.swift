@@ -12,7 +12,7 @@ extension DownloadAssetStore {
             throw DownloadAssetError.corruptedManifest
         }
 
-        cacheReaderPageIndex(from: manifest, for: record.identity)
+        cacheDownloadPageIndex(from: manifest, for: record.identity)
 
         let pages = manifest.pages.map { entry in
             ComicPage(
@@ -34,7 +34,7 @@ extension DownloadAssetStore {
     ///
     /// 章节已由 SwiftData 状态限定为 `completed`；缺少 manifest 条目、文件不存在或读取失败仍会抛错。
     func readPageData(for page: ComicPage) throws -> Data {
-        guard let pageIndex = try loadReaderPageIndex(for: page.identity.chapter),
+        guard let pageIndex = try loadDownloadPageIndex(for: page.identity.chapter),
               pageIndex.indices[page.identity.pageID] == page.index
         else {
             throw DownloadAssetError.missingPage
@@ -68,19 +68,17 @@ extension DownloadAssetStore {
             JSONEncoder().encode(manifest),
             to: DownloadAssetPaths.manifestURL(for: chapter),
         )
-        if readerPageIndices[chapter] != nil {
-            cacheReaderPageIndex(from: manifest, for: chapter)
+        if downloadPageIndices[chapter] != nil {
+            cacheDownloadPageIndex(from: manifest, for: chapter)
         }
     }
 
     /// 读取指定页面条目的正式资产 URL；相对路径越界（含符号链接逃逸）或缺失时抛错（不联网补图）。
     func pageDataURL(for entry: DownloadManifest.PageEntry, chapter: ChapterIdentity) throws -> URL {
         let directory = try DownloadAssetPaths.chapterDirectory(for: chapter)
-        guard !entry.relativePath.contains("/"), entry.relativePath != ".", entry.relativePath != ".." else {
-            throw DownloadAssetError.unsafeRelativePath
-        }
 
         // manifest 是磁盘外部输入：解析符号链接后再校验 containment，拒绝越界。
+        // 相对路径本身已由 `DownloadManifest` 的读取校验（只接受生成的页文件名）。
         let url = directory.appending(path: entry.relativePath, directoryHint: .notDirectory)
             .resolvingSymlinksInPath()
         guard DownloadAssetPaths.isContained(url, in: directory.resolvingSymlinksInPath()) else {
@@ -92,16 +90,16 @@ extension DownloadAssetStore {
 
     // MARK: - 清单读取与索引缓存
 
-    func loadReaderPageIndex(for chapter: ChapterIdentity) throws -> ReaderPageIndex? {
-        if let pageIndex = readerPageIndices[chapter] {
+    func loadDownloadPageIndex(for chapter: ChapterIdentity) throws -> DownloadPageIndex? {
+        if let pageIndex = downloadPageIndices[chapter] {
             touchReaderIndex(chapter)
             return pageIndex
         }
 
         guard let manifest = try loadManifest(for: chapter) else { return nil }
 
-        cacheReaderPageIndex(from: manifest, for: chapter)
-        return readerPageIndices[chapter]
+        cacheDownloadPageIndex(from: manifest, for: chapter)
+        return downloadPageIndices[chapter]
     }
 
     /// 读取指定章节的清单；不存在时返回 `nil`，内容损坏或身份不匹配时抛错。
@@ -151,15 +149,15 @@ extension DownloadAssetStore {
         }
     }
 
-    private func cacheReaderPageIndex(from manifest: DownloadManifest, for chapter: ChapterIdentity) {
-        readerPageIndices[chapter] = ReaderPageIndex(
+    private func cacheDownloadPageIndex(from manifest: DownloadManifest, for chapter: ChapterIdentity) {
+        downloadPageIndices[chapter] = DownloadPageIndex(
             indices: Dictionary(uniqueKeysWithValues: manifest.pages.map { ($0.pageID, $0.index) }),
         )
         touchReaderIndex(chapter)
 
-        if readerIndexAccessOrder.count > Self.readerPageIndexCacheCapacity {
+        if readerIndexAccessOrder.count > Self.downloadPageIndexCacheCapacity {
             let evictedChapter = readerIndexAccessOrder.removeFirst()
-            readerPageIndices[evictedChapter] = nil
+            downloadPageIndices[evictedChapter] = nil
         }
     }
 
@@ -170,6 +168,6 @@ extension DownloadAssetStore {
 }
 
 /// 离线 Reader 的页索引：pageID → 章节内序号。
-struct ReaderPageIndex {
+struct DownloadPageIndex {
     let indices: [String: Int]
 }

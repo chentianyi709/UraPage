@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 关注作者走 `FollowingStore`：两个库、两套读写，互不影响。
 actor BookmarkStore {
-    private var persistenceTask: Task<BookmarkPersistence, any Error>?
+    private let persistenceLoader = PersistenceLoader { try await BookmarkPersistence.makeDefault() }
 
     /// 收藏一条书签；重复收藏时刷新 payload 与收藏时间。
     func save(_ bookmark: Bookmark) async throws {
@@ -32,18 +32,6 @@ actor BookmarkStore {
     }
 
     private func persistence() async throws -> BookmarkPersistence {
-        if let persistenceTask {
-            return try await persistenceTask.value
-        }
-        let task = Task {
-            try await BookmarkPersistence.makeDefault()
-        }
-        persistenceTask = task
-        do {
-            return try await task.value
-        } catch {
-            persistenceTask = nil
-            throw error
-        }
+        try await persistenceLoader.value()
     }
 }

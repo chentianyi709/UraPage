@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// 只描述 Canvas 创建页面任务时使用的初始执行优先级，不限制并发数量。
@@ -83,4 +84,16 @@ struct ReaderCanvasEvents {
     let onScrollRequestHandled: (Int) -> Void
     let onTap: () -> Void
     let onScrollStart: () -> Void
+}
+
+/// 描述一次只执行一遍的 Canvas 页面定位命令。
+struct ReaderCanvasScrollRequest: Equatable {
+    let id: Int
+    let pageID: ReaderPagePosition
+}
+
+/// 统一 Reader 首屏骨架与 Canvas 图片占位使用的页码外观。
+enum ReaderPagePlaceholderStyle {
+    static let fontSize: CGFloat = 72
+    static let textOpacity: CGFloat = 0.28
 }

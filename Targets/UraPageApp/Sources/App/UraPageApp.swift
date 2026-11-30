@@ -17,11 +17,13 @@ struct UraPageApp: App {
             AppShellView(
                 model: dependencies.shellModel,
                 host: dependencies.sourceHost,
+            )
+            .modifier(AppSettingsEnvironment(
                 appearanceSettings: dependencies.appearanceSettings,
                 imageCacheSettings: dependencies.imageCacheSettings,
                 readingHistorySettings: dependencies.readingHistorySettings,
                 downloadSettings: dependencies.downloadSettings,
-            )
+            ))
             // 进程级能力在入口统一安装，Shell 与其弹窗继承同一实例，不再逐项转发参数。
             // 对象仍由 AppDependencies 创建和持有；Reader 页面只创建自己的 session 与 lease。
             .environment(\.readerImageCacheStorage, dependencies.readerImageCache)

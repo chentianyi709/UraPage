@@ -13,6 +13,9 @@ struct ShenshiServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
     private let chapterContent: ShenshiChapterContentService
     private let client: ShenshiSourceClient
 
+    /// 来源设置页的线路能力：读取候选与切换地址都走本源 Client 的串行 Host 操作。
+    let hostSettings: SourceHostSettings
+
     /// 由本源 Module 创建稳定绅士 Client。
     ///
     /// `@MainActor`：账号 owner 是 MainActor 隔离的，组合根只在 MainActor 装配一次。
@@ -29,6 +32,14 @@ struct ShenshiServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
             access: access,
         )
         self.client = client
+        hostSettings = SourceHostSettings(
+            loadSnapshot: {
+                try await SourceHostSelectionOperation.run { try await client.hostSelectionSnapshot() }
+            },
+            selectHost: { baseURL in
+                try await SourceHostSelectionOperation.run { try await client.selectHost(baseURL: baseURL) }
+            },
+        )
         account = ShenshiAccount(client: client, access: access)
         chapterContent = ShenshiChapterContentService(client: client)
     }
@@ -152,15 +163,5 @@ struct ShenshiServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
         ) {
             try await client.detailPageURL(comicID: comicID)
         }
-    }
-
-    /// 返回绅士当前候选地址与实际地址。
-    func hostSelectionSnapshot() async throws -> SourceHostSelectionSnapshot {
-        try await SourceHostSelectionOperation.run { try await client.hostSelectionSnapshot() }
-    }
-
-    /// 固定到候选中的一个 Host，并让旧 Session 失效。
-    func selectHost(baseURL: URL) async throws -> SourceHostSelectionSnapshot {
-        try await SourceHostSelectionOperation.run { try await client.selectHost(baseURL: baseURL) }
     }
 }

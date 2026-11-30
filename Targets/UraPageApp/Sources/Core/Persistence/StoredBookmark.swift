@@ -8,7 +8,7 @@ import SwiftData
 /// 书签身份 = 来源 + 维度 + 展示名，交给 `#Unique` 约束，不再存一列摘要键。
 @Model
 final class StoredBookmark {
-    // 同一来源、同一维度、同一展示名只允许一条；重收藏覆盖 payload（与旧摘要键语义一致）。
+    // 同一来源、同一维度、同一展示名只允许一条；重收藏覆盖 payload。
     #Unique<StoredBookmark>([\.sourceID, \.kind, \.displayName])
 
     var sourceID: String

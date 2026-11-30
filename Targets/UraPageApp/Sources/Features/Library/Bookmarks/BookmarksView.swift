@@ -13,7 +13,7 @@ struct BookmarksView: View {
 
     @Environment(\.followingStore) private var followingStore
 
-    @State private var model: BookmarksViewModel?
+    @State private var model: BookmarksModel?
 
     /// 待确认清空的段；非空时弹出二次确认。
     @State private var pendingClear: ClearTarget?
@@ -46,7 +46,7 @@ struct BookmarksView: View {
             }
 
             if model == nil {
-                model = BookmarksViewModel(bookmarkStore: bookmarkStore, followingStore: followingStore)
+                model = BookmarksModel(bookmarkStore: bookmarkStore, followingStore: followingStore)
                 // 首次进入读一次；之后新增／删除由保存通知驱动刷新，
                 // 切回或从二级页返回只在「不可见期间有过写入」时补读一次。
                 model?.startObservingChanges()
@@ -63,7 +63,7 @@ struct BookmarksView: View {
         }
     }
 
-    private func content(_ model: BookmarksViewModel) -> some View {
+    private func content(_ model: BookmarksModel) -> some View {
         let descriptors = shell.sourceDescriptors
         let logos = Dictionary(uniqueKeysWithValues: descriptors.map { ($0.sourceID, $0.logo) })
         let names = Dictionary(uniqueKeysWithValues: descriptors.map { ($0.sourceID, $0.displayName) })

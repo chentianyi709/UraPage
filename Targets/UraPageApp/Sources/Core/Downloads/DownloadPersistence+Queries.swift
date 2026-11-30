@@ -42,7 +42,7 @@ extension DownloadPersistence {
               let coverState = work.coverState
         else { return nil }
 
-        let source = try JSONDecoder().decode(ComicImageSource.self, from: work.coverReferenceData)
+        let source = try decodeCoverReference(work.coverReferenceData)
 
         return DownloadWorkDisplay(
             title: work.title,

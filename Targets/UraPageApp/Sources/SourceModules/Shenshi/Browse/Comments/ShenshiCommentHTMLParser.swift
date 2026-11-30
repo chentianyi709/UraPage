@@ -35,7 +35,7 @@ enum ShenshiCommentHTMLParser {
 
                     comments.append(comment)
                 } catch {
-                    AppLogger.warning(
+                    AppLogger.debug(
                         "跳过无法解析的评论，errorType=\(String(reflecting: type(of: error)))",
                         category: "Shenshi.Comments",
                     )
@@ -104,7 +104,7 @@ enum ShenshiCommentHTMLParser {
 
                 replies.append(reply)
             } catch {
-                AppLogger.warning(
+                AppLogger.debug(
                     "跳过无法解析的评论回复，errorType=\(String(reflecting: type(of: error)))",
                     category: "Shenshi.Comments",
                 )

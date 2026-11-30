@@ -51,13 +51,25 @@ struct AppSourceHost: SourceDestinationResolving {
     }
 
     /// 创建一次来源激活的体验；缺失注册代表装配错误，直接暴露，不做兜底（§8.2）。
+    ///
+    /// 体验对象、图片工作域与根视图都由宿主统一创建：来源只声明根页面内容，
+    /// 不再各自实现体验类型与激活方法。
     func makeExperience(
         sourceID: ComicSourceID,
         navigation: SourceNavigationState,
     ) -> ActiveSourceExperience {
-        plugin(for: sourceID).makeExperience(
+        let plugin = plugin(for: sourceID)
+        let experience = SourceExperience(
             navigation: navigation,
             resources: ExperienceResources(imageStore: imageStore),
+            browsingImages: plugin.runtime.makeBrowsingImages(),
+        )
+
+        return ActiveSourceExperience(
+            sourceID: sourceID,
+            state: experience,
+            navigation: navigation,
+            root: plugin.makeRoot(experience: experience),
         )
     }
 

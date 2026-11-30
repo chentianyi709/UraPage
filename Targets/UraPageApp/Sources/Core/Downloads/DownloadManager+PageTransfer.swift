@@ -16,7 +16,7 @@ extension DownloadManager {
         try await withPagePayload(
             for: page,
             using: handle,
-            hostGeneration: hostGenerations[page.identity.chapter.comic.sourceID, default: 0],
+            hostGeneration: runRegistry.hostGeneration(for: page.identity.chapter.comic.sourceID),
             consume: consume,
         )
     }

@@ -5,9 +5,8 @@ import SwiftUI
 struct ShenshiModule: SourceExperienceModule {
     let services = ShenshiServices()
 
-    var defaultTab: ShenshiTab {
-        .recommended
-    }
+    /// 显式声明本源 Tab 类型，供协议关联类型推导（页面与访问策略都使用它）。
+    typealias Tab = ShenshiTab
 
     var servicesKey: WritableKeyPath<EnvironmentValues, ShenshiServices?> {
         \.shenshiServicesStorage
@@ -28,22 +27,10 @@ struct ShenshiModule: SourceExperienceModule {
         services.account.access
     }
 
-    func makeExperience(
-        navigation: SourceNavigationState,
-        resources: ExperienceResources,
-    ) -> ShenshiExperience {
-        ShenshiExperience(
-            navigation: navigation,
-            resources: resources,
-            browsingImages: services.makeBrowsingImages(),
-        )
-    }
-
-    /// 体验根视图：只安装本源独有的体验状态，通用依赖由协议边界统一安装。
-    func makeRoot(experience: ShenshiExperience) -> some View {
-        ShenshiRootView(experience: experience)
-
-            .environment(\.shenshiListFilterHandoffStorage, experience.listFilterHandoff)
+    /// 体验根视图：通用依赖与体验对象由宿主统一安装，本源只提供 Tab 壳；
+    /// 绅士允许匿名浏览，访问策略使用默认的 `.publicContent`。
+    func makeRoot(experience: SourceExperience) -> some View {
+        ShenshiRootView(experience: experience, accessPolicy: accessPolicy)
     }
 
     /// 来源设置弹窗（App 级路由呈现）：分页仍用公共默认（个人中心／漫画源设置＋固定最后的通用设置），
@@ -62,7 +49,7 @@ struct ShenshiModule: SourceExperienceModule {
 
     /// push 目标内容；公共组合边界按本源 key 安装依赖并统一套访问门禁，跨来源 push 同样生效。
     ///
-    /// 绅士允许匿名浏览，不声明 `defaultAccessRequirement`（默认公开），二级页不写门禁代码。
+    /// 绅士允许匿名浏览，不覆盖 `accessPolicy`（默认公开），二级页不写门禁代码。
     func makeDestination(for route: ShenshiRoute) -> some View {
         ShenshiDestinationView(route: route)
     }

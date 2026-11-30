@@ -12,6 +12,9 @@ struct BikaServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendable {
 
     private let chapterContent: BikaChapterContentService
     private let client: BikaSourceClient
+
+    /// 来源设置页的线路能力：读取候选与切换地址都走本源 Client 的串行 Host 操作。
+    let hostSettings: SourceHostSettings
     private let recommendationService: BikaRecommendationService
 
     /// 哔咔只有固定候选 Host，由公共 Provider 管理进程内选择。
@@ -29,6 +32,14 @@ struct BikaServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendable {
             access: access,
         )
         self.client = client
+        hostSettings = SourceHostSettings(
+            loadSnapshot: {
+                try await SourceHostSelectionOperation.run { try await client.hostSelectionSnapshot() }
+            },
+            selectHost: { baseURL in
+                try await SourceHostSelectionOperation.run { try await client.selectHost(baseURL: baseURL) }
+            },
+        )
         recommendationService = BikaRecommendationService(client: client)
         account = BikaAccount(client: client, access: access)
         chapterContent = BikaChapterContentService(client: client)
@@ -188,16 +199,6 @@ struct BikaServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendable {
     /// 记录详情作品间的个性化推荐跳转；失败不影响详情内容展示。
     func recordRecommendationTransition(to identity: ComicIdentity) async throws {
         try await recommendationService.recordTransition(to: identity)
-    }
-
-    /// 返回哔咔当前候选地址与实际地址。
-    func hostSelectionSnapshot() async throws -> SourceHostSelectionSnapshot {
-        try await SourceHostSelectionOperation.run { try await client.hostSelectionSnapshot() }
-    }
-
-    /// 固定到一个内置 Host，并让旧 Session 失效。
-    func selectHost(baseURL: URL) async throws -> SourceHostSelectionSnapshot {
-        try await SourceHostSelectionOperation.run { try await client.selectHost(baseURL: baseURL) }
     }
 
     /// 返回非阅读页面当前使用的图片清晰度。

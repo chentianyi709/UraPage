@@ -6,7 +6,7 @@ struct DownloadsView: View {
     @Environment(\.appShell) private var shell
     @Environment(\.downloadManager) private var manager
 
-    @State private var model: DownloadsViewModel?
+    @State private var model: DownloadsModel?
     @State private var exportModel: DownloadsExportModel?
     @State private var pendingDelete: DownloadedComicSummary?
     @State private var gridContainerSize: CGSize = .zero
@@ -38,7 +38,7 @@ struct DownloadsView: View {
             // 只在首次激活时创建并加载；页面常驻后切回只在「不可见期间需要整窗重读」时补一次。
             // 逐条进度由 start() 订阅的变更流原地替换，不需要重新查库。
             if model == nil {
-                let model = DownloadsViewModel(manager: manager)
+                let model = DownloadsModel(manager: manager)
                 self.model = model
                 exportModel = DownloadsExportModel(manager: manager)
                 model.start()
@@ -77,7 +77,7 @@ struct DownloadsView: View {
         }
     }
 
-    private func downloadGrid(_ model: DownloadsViewModel) -> some View {
+    private func downloadGrid(_ model: DownloadsModel) -> some View {
         let descriptors = Dictionary(uniqueKeysWithValues: shell.sourceDescriptors.map {
             ($0.sourceID, $0)
         })
@@ -151,7 +151,7 @@ struct DownloadsView: View {
     private func handleSelect(
         _ item: ComicListItem,
         summaries: [ComicIdentity: DownloadedComicSummary],
-        model: DownloadsViewModel,
+        model: DownloadsModel,
     ) {
         guard summaries[item.identity]?.state == .completed else {
             model.toggle(item.identity)

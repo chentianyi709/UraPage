@@ -5,7 +5,7 @@ import Foundation
 /// 与 `BookmarkStore` 分开：关注的读写不经过书签的 store，
 /// 两边的失败、装配与迁移都互不影响。
 actor FollowingStore {
-    private var persistenceTask: Task<FollowingPersistence, any Error>?
+    private let persistenceLoader = PersistenceLoader { try await FollowingPersistence.makeDefault() }
 
     /// 关注一位作者；重复关注时刷新 payload 与关注时间。
     func save(_ following: Following) async throws {
@@ -33,18 +33,6 @@ actor FollowingStore {
     }
 
     private func persistence() async throws -> FollowingPersistence {
-        if let persistenceTask {
-            return try await persistenceTask.value
-        }
-        let task = Task {
-            try await FollowingPersistence.makeDefault()
-        }
-        persistenceTask = task
-        do {
-            return try await task.value
-        } catch {
-            persistenceTask = nil
-            throw error
-        }
+        try await persistenceLoader.value()
     }
 }

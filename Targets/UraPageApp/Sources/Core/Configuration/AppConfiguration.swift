@@ -1,3 +1,5 @@
+import Foundation
+
 /// App 层固定配置与持久化标识符。
 ///
 /// 只放 App Target 自己的固定值与存储 Key；可变设置由对应 owner 负责读写，
@@ -38,6 +40,9 @@ enum AppConfiguration {
 
         /// 全部作品共享的在途页任务名额；两个可调上限同时拉满时也不会超过它。
         static let maximumInFlightPageTasks = 48
+
+        /// 封面文件下载请求超时（秒）；封面走普通前台 URLSession，不进入来源业务 Session。
+        static let coverRequestTimeout: TimeInterval = 30
     }
 
     enum SearchHistory {

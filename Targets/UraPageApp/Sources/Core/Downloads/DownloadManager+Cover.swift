@@ -8,7 +8,7 @@ extension DownloadManager {
     /// 封面与作品调度相互独立：不占每来源作品名额、不等待作品真正开始；作品处于等待中时封面照常处理。
     /// 已有在途封面任务、作品被暂停或没有待处理封面时直接返回。
     func startCoverTransfer(_ comic: ComicIdentity) async {
-        guard coverRuns[comic] == nil, !pausedWorks.contains(comic) else { return }
+        guard !runRegistry.hasCoverRun(comic), !runRegistry.isPaused(comic) else { return }
 
         let transfer: PendingCoverTransfer?
         do {
@@ -20,19 +20,19 @@ extension DownloadManager {
             )
             return
         }
-        guard let transfer, coverRuns[comic] == nil, !pausedWorks.contains(comic) else { return }
+        guard let transfer, !runRegistry.hasCoverRun(comic), !runRegistry.isPaused(comic) else { return }
 
         let token = UUID()
         let task = Task { await self.runCoverTransfer(transfer, token: token) }
-        coverRuns[comic] = CoverRunState(token: token, task: task)
+        runRegistry.setCoverRun(CoverRunState(token: token, task: task), for: comic)
     }
 
     private func runCoverTransfer(_ transfer: PendingCoverTransfer, token: UUID) async {
         await downloadCover(transfer, token: token)
 
         let comic = transfer.identity
-        if coverRuns[comic]?.token == token {
-            coverRuns[comic] = nil
+        if runRegistry.coverRun(comic)?.token == token {
+            runRegistry.removeCoverRun(comic)
         }
     }
 
@@ -68,7 +68,8 @@ extension DownloadManager {
             }
 
             if !copiedFromCache {
-                let request = try await imageService.request(for: resource)
+                var request = try await imageService.request(for: resource)
+                request.timeoutInterval = AppConfiguration.Downloads.coverRequestTimeout
                 let temporaryURL = try await Self.downloadCoverFile(for: request)
                 defer { try? FileManager.default.removeItem(at: temporaryURL) }
 
@@ -135,7 +136,7 @@ extension DownloadManager {
     private func isCurrentCoverRun(_ comic: ComicIdentity, token: UUID) -> Bool {
         !Task.isCancelled
             && !isRunStopped(comic)
-            && coverRuns[comic]?.token == token
+            && runRegistry.coverRun(comic)?.token == token
     }
 
     /// 更新封面的运行时状态（作品正在运行时），并按持久化重建该作品 summary 后广播。
@@ -144,12 +145,12 @@ extension DownloadManager {
         cover: ComicImageSource? = nil,
         state: DownloadState,
     ) async {
-        if var runtime = runtimes[comic] {
+        if var runtime = runRegistry.runtime(comic) {
             if let cover {
                 runtime.cover = cover
             }
             runtime.coverState = state
-            runtimes[comic] = runtime
+            runRegistry.setRuntime(runtime, for: comic)
         }
 
         do {

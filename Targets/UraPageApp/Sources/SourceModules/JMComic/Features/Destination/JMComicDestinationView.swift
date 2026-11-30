@@ -13,7 +13,7 @@ struct JMComicDestinationView: View {
             JMComicDetailView(identity: route.identity, mode: route.mode)
 
         case let .reader(input):
-            JMComicReaderView(input: input)
+            SourceReaderPage(input: input)
 
         case let .weekly(sectionTitle):
             JMComicWeeklyView(sectionTitle: sectionTitle)

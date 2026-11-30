@@ -186,14 +186,25 @@ extension DownloadManager {
         return nil
     }
 
-    /// 单页失败是否值得自动重试：取消交给上层结束，本地资产损坏重试不会改变结果，
-    /// 其余失败（网络、超时、认证、来源内容）都允许短退避重试。
+    /// 单页失败是否值得自动重试：只重试网络／超时／限流／5xx。
+    ///
+    /// 认证失败交给来源恢复流程，身份与解析错误重试也不会改变结果，均不在这里空转退避；
+    /// 页传输使用无拦截器的 Session，本方法是页请求唯一的重试入口。
     private static func isRetryable(_ error: any Error) -> Bool {
-        if error is CancellationError || error is DownloadAssetError {
+        guard let sourceError = error as? ComicSourceError else { return false }
+
+        switch sourceError {
+        case .networkUnavailable, .timedOut, .rateLimited:
+            return true
+
+        case let .serverRejected(code):
+            guard let code, let statusCode = Int(code) else { return false }
+
+            return (500 ... 599).contains(statusCode)
+
+        case .invalidIdentity, .authenticationRequired, .invalidResponse:
             return false
         }
-
-        return true
     }
 
     /// 把来源载荷转成可落盘的编码字节；解扰位图按无损 PNG 编码保存。

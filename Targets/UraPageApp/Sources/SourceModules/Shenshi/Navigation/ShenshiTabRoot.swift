@@ -7,8 +7,8 @@ import SwiftUI
 /// 会让外层泛型用旧布局读脏指针而崩溃（`swift_retain`），这里把变化面收进本文件。
 /// **不要再给这个外壳加存储属性**：它的布局就是外层泛型的实参，加字段等于又改了外层泛型的布局。
 struct ShenshiTabRootContent: View {
-    /// 本源体验状态；分类／更新页的筛选交接需要它。
-    let experience: ShenshiExperience
+    /// 本源列表筛选登记；由本源根视图安装，与体验同生命周期。
+    @Environment(\.shenshiListFilterHandoff) private var listFilterHandoff
 
     let tab: ShenshiTab
 
@@ -21,7 +21,7 @@ struct ShenshiTabRootContent: View {
             ShenshiUpdatesView()
                 .environment(
                     \.sourceListFilterRequest,
-                    experience.listFilterHandoff.pending.map { pending in
+                    listFilterHandoff.pending.map { pending in
                         ShenshiListPages.updatesFilterRequest(
                             categoryID: pending.value,
                             token: pending.token,

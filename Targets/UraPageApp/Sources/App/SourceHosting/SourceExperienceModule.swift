@@ -1,54 +1,21 @@
 import SwiftUI
 
-/// 来源体验状态：只负责页面状态失效与释放（§6.1）。
-@MainActor
-protocol SourceExperienceState: AnyObject {
-    /// 本次激活独占的资源（图片工作域）；在体验组合边界创建，随体验销毁。
-    var resources: ExperienceResources { get }
-
-    /// 本次激活的图片解析会话，根边界安装一次。
-    var browsingImages: any ComicImageService { get }
-
-    /// 切源销毁本体验前调用：取消页面任务、释放列表与页面状态。
-    ///
-    /// 只处理非视图持有的页面状态（在途任务、外部会话、缓存）；页面数据本身是 `@State`，
-    /// 随根视图从视图层级移除由 SwiftUI 释放，不在这里做页面状态注册表。
-    func invalidateAndReleasePageState()
-}
-
-extension SourceExperienceState {
-    /// 页面状态默认由 SwiftUI 释放；有额外非视图状态的来源才覆盖。
-    func invalidateAndReleasePageState() {}
-
-    /// 切源收尾唯一入口：先失效页面状态，再关闭体验独占资源（§19.4）。
-    ///
-    /// App Shell 只调用这一个方法，来源不重复实现关闭顺序；图片磁盘缓存由 App 级
-    /// `BrowsingImageStore` 持有，不随体验关闭。
-    func shutdown() async {
-        invalidateAndReleasePageState()
-        await resources.close()
-    }
-}
-
 /// 来源 UI 组合：每个来源在 App 内唯一的体验装配点。
 ///
 /// 契约覆盖体验根视图、本源 destination 构建与跨来源跳转解析；
 /// 跨源身份映射（浏览 route）随对应业务页面一起加入。
+/// 体验对象、图片会话与切源关闭顺序由宿主统一持有，来源不再实现体验类型。
 @MainActor
 protocol SourceExperienceModule {
     associatedtype Services: ComicSourceRuntime
-    associatedtype Tab: SourceTabValue
+    associatedtype Tab: SourceTabValue & CaseIterable & Identifiable where Tab.ID == Tab
     associatedtype Route: SourceDetailRoute
-    associatedtype Experience: SourceExperienceState
     associatedtype Root: View
     associatedtype Destination: View
     associatedtype SettingsSheet: View
 
     /// 本源拥有固定的 Services；构造时不发起业务网络请求。
     init()
-
-    /// typed 默认 Tab，避免由另一份 Plugin 重复声明。
-    var defaultTab: Tab { get }
 
     /// 公共组合边界根据该 key 安装本源 Services，三个页面入口不会漏装。
     var servicesKey: WritableKeyPath<EnvironmentValues, Services?> { get }
@@ -62,18 +29,15 @@ protocol SourceExperienceModule {
     /// 本源账号访问事实；用于根页面按登录态着色。匿名来源显式返回 `nil`。
     var accountAccess: (any SourceAccessProvider)? { get }
 
-    /// 构建本次激活的体验状态；体验独占资源随本次激活创建并在切源时释放。
-    func makeExperience(navigation: SourceNavigationState, resources: ExperienceResources) -> Experience
-
     /// 构建体验根视图（TabBar 容器）；构造时不发起网络请求。
-    func makeRoot(experience: Experience) -> Root
+    func makeRoot(experience: SourceExperience) -> Root
 
-    /// 本源在线内容的访问要求；二级页由公共边界套用，Tab 侧引用同一份本源规则。
+    /// 本源访问策略：Tab 根与二级页共用一份声明。
     ///
-    /// 默认公开。需要登录的来源返回带登录入口的 `.authenticated(...)`；
-    /// 只有本源内「默认要求不同」的入口（例如本地书架）才在该入口单独声明例外，
-    /// 不在每个 route 上重复判断。离线页面由 `usesLocalAssetsOnly` 自动放行，与此无关。
-    var defaultAccessRequirement: SourceAccessRequirement { get }
+    /// 默认公开；需要登录的来源返回 `SourceAccessPolicy(tab:route:)`，
+    /// 本源内默认要求不同的入口（例如本地书架）只在 `tab` 闭包里列例外。
+    /// 离线页面由 `SourceDetailRoute.usesLocalAssetsOnly` 自动放行，与此无关。
+    var accessPolicy: SourceAccessPolicy<Tab> { get }
 
     /// 构建本源 route 对应的页面（含跨来源 push 进来的本源 route）。
     ///
@@ -98,20 +62,35 @@ protocol SourceExperienceModule {
 }
 
 extension SourceExperienceModule {
-    /// 未声明时本源所有页面公开，来源不需要写任何门禁代码。
-    var defaultAccessRequirement: SourceAccessRequirement {
+    /// 默认 Tab 取 `Tab.allCases` 的第一个；顺序由来源自己的枚举声明。
+    var defaultTab: Tab {
+        guard let first = Tab.allCases.first else {
+            preconditionFailure("来源 Tab 为空：\(descriptor.sourceID.rawValue)")
+        }
+
+        return first
+    }
+
+    /// 未声明时本源所有页面公开；需要登录的来源覆盖 `accessPolicy`。
+    var accessPolicy: SourceAccessPolicy<Tab> {
         .publicContent
     }
 
-    /// 体验根复用本次激活的图片会话与工作域；来源只补充本源独有的体验状态。
+    /// 体验根安装公共依赖与本次激活的图片、章节服务；来源只负责 Tab 壳与本源页面。
     ///
     /// 账号访问事实安装到根环境（供根页面头像着色），并在根激活时触发一次静默恢复，
     /// 让公开入口也能反映登录态；恢复任务由账号 owner 去重，重复触发不重复读取。
-    func root(experience: Experience) -> some View {
+    func root(experience: SourceExperience) -> some View {
         makeRoot(experience: experience)
             .environment(servicesKey, services)
-            .environment(\.sourceDescriptorStorage, descriptor)
-            .environment(\.sourceAccountAccess, accountAccess)
+            .environment(
+                \.sourceRuntimeStorage,
+                SourceRuntimeEnvironment(
+                    descriptor: descriptor,
+                    accountAccess: accountAccess,
+                    chapterContent: services.chapterContentService(),
+                ),
+            )
             .environment(\.browsingImageServiceStorage, experience.browsingImages)
             .environment(\.browsingImageScopeStorage, experience.resources.browsingImageScope)
             .environment(\.readerSessionScopeStorage, experience.resources.readerSessions)
@@ -126,7 +105,7 @@ extension SourceExperienceModule {
     /// 其余页面沿用来源声明一次的统一要求。来源不写门禁代码，
     /// 跨来源 push 与本源 push 也不会走出两套规则。
     func destination(for route: Route) -> some View {
-        SourceAccessGate(requirement: route.usesLocalAssetsOnly ? .publicContent : defaultAccessRequirement) {
+        SourceAccessGate(requirement: route.usesLocalAssetsOnly ? .publicContent : accessPolicy.route) {
             makeDestination(for: route)
         }
         .modifier(SourcePageEnvironment(module: self))
@@ -186,8 +165,14 @@ private struct SourcePageEnvironment<Module: SourceExperienceModule>: ViewModifi
     func body(content: Content) -> some View {
         content
             .environment(module.servicesKey, module.services)
-            .environment(\.sourceDescriptorStorage, module.descriptor)
-            .environment(\.sourceAccountAccess, module.accountAccess)
+            .environment(
+                \.sourceRuntimeStorage,
+                SourceRuntimeEnvironment(
+                    descriptor: module.descriptor,
+                    accountAccess: module.accountAccess,
+                    chapterContent: module.services.chapterContentService(),
+                ),
+            )
             .environment(\.browsingImageServiceStorage, images)
     }
 }

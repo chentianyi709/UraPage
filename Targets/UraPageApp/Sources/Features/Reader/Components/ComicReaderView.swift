@@ -7,7 +7,7 @@ struct ComicReaderView: View {
     private let chapterMenuOptions: [ReaderChapterMenuOption]
     private let isMultiChapter: Bool
 
-    @State private var viewModel: ComicReaderViewModel
+    @State private var viewModel: ComicReaderModel
 
     /// 使用已校验输入和来源组合层提供的章节打开操作创建 Reader。
     init(
@@ -30,7 +30,7 @@ struct ComicReaderView: View {
         self.chapterMenuOptions = chapterMenuOptions
         isMultiChapter = input.chapters.count > 1
         _viewModel = State(
-            initialValue: ComicReaderViewModel(
+            initialValue: ComicReaderModel(
                 input: input,
                 openChapter: openChapter,
                 loadOnlinePage: loadOnlinePage,

@@ -15,7 +15,7 @@ struct JMComicSearchView: View {
     @State private var model: JMComicSearchModel?
 
     /// 本源搜索历史（与其它来源分开）。
-    @State private var history: SearchHistoryViewModel?
+    @State private var searchHistory: SearchHistorySupport?
 
     var body: some View {
         SourceSearchPage(
@@ -38,24 +38,15 @@ struct JMComicSearchView: View {
                 }
             },
             idle: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if let model {
-                            SourceHotSearchTermsView(
-                                title: "热门主题",
-                                model: model.recommendations,
-                                onSelect: model.selectRecommendation,
-                            )
-                        }
-
-                        if let history, !history.isEmpty {
-                            SearchHistorySection(history: history, onSelect: runSearch)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+                if let model, let history = searchHistory?.model {
+                    SourceSearchIdleContent(
+                        hotSearchTitle: "热门主题",
+                        recommendations: model.recommendations,
+                        history: history,
+                        onSelectRecommendation: model.selectRecommendation,
+                        onSelectHistory: runSearch,
+                    )
                 }
-                .scrollIndicators(.hidden)
             },
             results: {
                 if let model {
@@ -66,7 +57,7 @@ struct JMComicSearchView: View {
         .task {
             prepareModelIfNeeded()
             model?.loadRecommendationsIfNeeded()
-            await prepareHistoryIfNeeded()
+            await prepareSearchHistory()
         }
     }
 
@@ -84,19 +75,16 @@ struct JMComicSearchView: View {
 
     /// 记录刚提交的关键词（空串由 store 忽略）；提交后 `searchText` 已是整理后的关键词。
     private func recordCurrentQuery() {
-        guard let history else { return }
-
-        let query = model?.searchText ?? ""
-        Task { await history.record(query) }
+        searchHistory?.record(model?.searchText ?? "")
     }
 
     /// 首次展示时创建本源搜索历史并读取。
-    private func prepareHistoryIfNeeded() async {
-        if history == nil {
-            history = SearchHistoryViewModel(store: historyStore, sourceID: descriptor.sourceID)
+    private func prepareSearchHistory() async {
+        if searchHistory == nil {
+            searchHistory = SearchHistorySupport(store: historyStore, sourceID: descriptor.sourceID)
         }
 
-        await history?.load()
+        await searchHistory?.prepare()
     }
 
     // MARK: - 条件菜单

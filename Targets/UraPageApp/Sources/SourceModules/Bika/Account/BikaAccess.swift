@@ -3,7 +3,7 @@ import SwiftUI
 /// 哔咔访问规则：默认全部需要登录，只列出不需要登录的例外。
 ///
 /// 规则在这里声明一次，页面不逐个判断：
-/// - 二级页由 `BikaModule.defaultAccessRequirement` 引用本规则，公共 destination 边界统一套门禁；
+/// - 二级页由 `BikaModule.accessPolicy.route` 引用本规则，公共 destination 边界统一套门禁；
 ///   离线页面由 `BikaRoute.usesLocalAssetsOnly` 自动放行。
 /// - Tab 根由 `BikaRootView` 传入 `requirement(for:access:)`，其中只有书架例外。
 ///

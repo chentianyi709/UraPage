@@ -91,45 +91,23 @@ struct SourceComicDetailPage<Navigation: Decodable & Sendable, Related: View>: V
     }
 
     var body: some View {
-        InitialValueLoadView(
-            model: model,
-            initialState: { $0.loadState },
-        ) {
-            ComicDetailSkeletonView(showsRelated: mode == .online)
-        } failure: { model, error in
-            LoadErrorView(title: "详情加载失败", message: error.message) {
-                model.retry()
+        Group {
+            if let model {
+                switch model.loadState {
+                case .idle, .loading:
+                    ComicDetailSkeletonView(showsRelated: mode == .online)
+
+                case let .failed(error):
+                    LoadErrorView(title: "详情加载失败", message: error.message) {
+                        model.retry()
+                    }
+
+                case let .loaded(presentation):
+                    detailContent(presentation)
+                }
+            } else {
+                ComicDetailSkeletonView(showsRelated: mode == .online)
             }
-        } content: { presentation in
-            let detail = presentation.detail
-            let continuation = readingProgress.flatMap { progress in
-                presentation.readerChapters
-                    .first(where: { $0.identity == progress.pageIdentity.chapter })
-                    .map { (progress, $0) }
-            }
-            ComicDetailContentView(
-                detail: detail,
-                onStartReading: presentation.readerChapters.first.map { chapter in
-                    { openReader(presentation, chapter: chapter) }
-                },
-                readingProgress: continuation.map {
-                    ComicDetailReadingProgress($0.0, chapterTitle: $0.1.title)
-                },
-                hasMultipleChapters: presentation.readerChapters.count > 1,
-                onContinueReading: continuation.map { value in
-                    { openReader(presentation, chapter: value.1, startPosition: value.0.readerStartPosition) }
-                },
-                onSelectAuthorName: { index, name in
-                    onSelectAuthor(presentation, navigation, index, name)
-                },
-                onSelectTag: { kind, name in
-                    onSelectTag(presentation, navigation, kind, name)
-                },
-                copyContentProvider: copyContentProvider,
-                related: {
-                    related(presentation)
-                },
-            )
         }
         .comicDetailChrome(
             title: model?.value?.detail.title,
@@ -181,6 +159,40 @@ struct SourceComicDetailPage<Navigation: Decodable & Sendable, Related: View>: V
                 )
             }
         }
+    }
+
+    /// 详情已加载后的主体内容；在线／离线共用。
+    @ContentBuilder
+    private func detailContent(_ presentation: ComicDetailPresentation) -> some View {
+        let detail = presentation.detail
+        let continuation = readingProgress.flatMap { progress in
+            presentation.readerChapters
+                .first(where: { $0.identity == progress.pageIdentity.chapter })
+                .map { (progress, $0) }
+        }
+        ComicDetailContentView(
+            detail: detail,
+            onStartReading: presentation.readerChapters.first.map { chapter in
+                { openReader(presentation, chapter: chapter) }
+            },
+            readingProgress: continuation.map {
+                ComicDetailReadingProgress($0.0, chapterTitle: $0.1.title)
+            },
+            hasMultipleChapters: presentation.readerChapters.count > 1,
+            onContinueReading: continuation.map { value in
+                { openReader(presentation, chapter: value.1, startPosition: value.0.readerStartPosition) }
+            },
+            onSelectAuthorName: { index, name in
+                onSelectAuthor(presentation, navigation, index, name)
+            },
+            onSelectTag: { kind, name in
+                onSelectTag(presentation, navigation, kind, name)
+            },
+            copyContentProvider: copyContentProvider,
+            related: {
+                related(presentation)
+            },
+        )
     }
 
     /// 首次展示时创建页面状态 owner；重新进入详情复用同一实例。

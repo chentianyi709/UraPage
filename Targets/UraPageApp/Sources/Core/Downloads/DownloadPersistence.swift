@@ -15,6 +15,11 @@ actor DownloadPersistence {
     /// 只在 actor 内同步使用，不跨隔离域共享。
     private let jsonDecoder = JSONDecoder()
 
+    /// 解码封面引用；列表、封面任务与无法读取判定共用同一个 decoder。
+    func decodeCoverReference(_ data: Data) throws -> ComicImageSource {
+        try jsonDecoder.decode(ComicImageSource.self, from: data)
+    }
+
     @concurrent
     static func makeDefault() async throws -> DownloadPersistence {
         let schema = Schema([StoredDownloadChapter.self, StoredDownloadWork.self])
@@ -176,7 +181,7 @@ actor DownloadPersistence {
               let coverState = work.coverState
         else { return nil }
 
-        let source = try jsonDecoder.decode(ComicImageSource.self, from: work.coverReferenceData)
+        let source = try decodeCoverReference(work.coverReferenceData)
         return DownloadedComicSummary(
             identity: identity,
             title: work.title,
