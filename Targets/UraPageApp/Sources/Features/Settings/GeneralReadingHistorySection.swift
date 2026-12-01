@@ -4,6 +4,11 @@ import SwiftUI
 struct GeneralReadingHistorySection: View {
     @Environment(\.readingHistorySettings) private var readingHistorySettings
 
+    /// 设置页的清理 owner；未创建完成时清除入口保持禁用。
+    let cleanup: GeneralCleanupModel?
+
+    @State private var showsClearReadingHistoryConfirmation = false
+
     var body: some View {
         Section {
             // 保留时间：标题 + 当前档位，下面一条 30 天～不限制 的滑块（与旧项目同形）。
@@ -41,6 +46,22 @@ struct GeneralReadingHistorySection: View {
                 }
                 .tint(Color.brandPrimary)
             }
+            CleanupActionRow(
+                title: cleanup?.isClearingReadingHistory == true ? "正在清除阅读记录..." : "清除全部阅读记录",
+                detail: "会同时清除各作品已保存的继续阅读进度。",
+                isDisabled: cleanup?.isClearingData ?? true,
+            ) {
+                showsClearReadingHistoryConfirmation = true
+            }
+            .alert(isPresented: $showsClearReadingHistoryConfirmation) {
+                cleanupConfirmation(
+                    title: "清除全部阅读记录？",
+                    message: "将清除全部阅读历史，以及各作品已保存的继续阅读进度。",
+                ) {
+                    Task { await cleanup?.clearReadingHistory() }
+                }
+            }
+
         } header: {
             Text("阅读历史")
         }

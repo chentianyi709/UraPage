@@ -1,11 +1,12 @@
 import Foundation
 import Observation
 
-/// 通用设置「清理」分区的页面状态与动作 owner。
+/// 通用设置里清理动作的页面级 owner：图片缓存、下载记录、阅读记录与「清理其他数据」共用。
 ///
-/// 数据入口的进行态与互斥、图片缓存的清除态（转发 `ImageCacheSettingsStore`）、下载资产占用，
-/// 以及「清理其他数据」的检查结果集中在这里；失败提示统一经 `ToastCenter` 给出，
-/// 视图只负责展示与二次确认，避免把下载／阅读历史的错误映射散落在页面里。
+/// 四个入口分布在缓存／阅读历史／下载／其他四个分区，删除和扫描的是同一批持久化数据，
+/// 因此进行态、互斥、下载资产占用与「清理其他数据」的检查结果必须集中在一个实例上——
+/// 由 `GeneralSettingsView` 创建并下发，各分区只负责展示与二次确认。失败提示统一经
+/// `ToastCenter` 给出。
 @MainActor
 @Observable
 final class GeneralCleanupModel {

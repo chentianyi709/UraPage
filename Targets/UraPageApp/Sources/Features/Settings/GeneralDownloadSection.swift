@@ -7,11 +7,16 @@ import SwiftUI
 struct GeneralDownloadSection: View {
     @Environment(\.downloadSettings) private var downloadSettings
 
+    /// 设置页的清理 owner；未创建完成时清除入口保持禁用。
+    let cleanup: GeneralCleanupModel?
+
     /// 拖拽中的作品数；松手前不落库。
     @State private var editingWorkLimit: Double?
 
     /// 拖拽中的页并发；松手前不落库。
     @State private var editingPageConcurrency: Double?
+
+    @State private var showsClearDownloadsConfirmation = false
 
     var body: some View {
         Section {
@@ -47,11 +52,35 @@ struct GeneralDownloadSection: View {
                 editingPageConcurrency = nil
             }
 
+            CleanupActionRow(
+                title: cleanup?.isClearingDownloads == true ? "正在清除下载记录..." : "清除下载记录",
+                detail: "会删除全部下载记录及已下载的本地图片，正在下载的任务会一并停止。",
+                status: downloadsStatus,
+                isDisabled: cleanup?.isClearingData ?? true,
+            ) {
+                showsClearDownloadsConfirmation = true
+            }
+            .alert(isPresented: $showsClearDownloadsConfirmation) {
+                cleanupConfirmation(
+                    title: "清除下载记录？",
+                    message: "将删除全部下载记录和已下载的本地图片，正在下载的任务会一并停止。",
+                ) {
+                    Task { await cleanup?.clearDownloads() }
+                }
+            }
+
         } header: {
             Text("下载")
         } footer: {
             Text("全部作品合计最多同时处理 \(AppConfiguration.Downloads.maximumInFlightPageTasks) 页，其余排队。")
         }
+    }
+
+    /// 下载资产占用：大小／加载图标／失败图标。
+    private var downloadsStatus: CleanupRowStatus? {
+        guard let cleanup else { return nil }
+
+        return .usage(cleanup.downloadsUsageState)
     }
 
     /// 屏幕常亮开关：读 owner，改动立即落库并由控制器重新求值。
