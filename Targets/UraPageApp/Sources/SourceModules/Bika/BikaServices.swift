@@ -138,7 +138,7 @@ struct BikaServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendable {
     }
 
     /// 获取指定周期的完整漫画榜。
-    func comicRanking(period: BikaComicRankingPeriod) async throws -> [ComicListItem] {
+    func comicRanking(period: BikaComicRankingPeriod) async throws -> [BikaListItem] {
         try await SourceServiceOperation.run(failureMessage: "漫画榜加载失败", category: "Bika.Ranking") {
             try await client.comicRanking(period: period)
         }

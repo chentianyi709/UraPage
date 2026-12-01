@@ -3,7 +3,7 @@ import Foundation
 /// 哔咔列表展示项：公共卡片投影 + 本源完结状态。
 ///
 /// 公共列表只依赖 `ComicCardPresentable`；`finished` 只在本源封面装饰中使用，
-/// 公共层不认识“已完成”的语义。
+/// 公共层不认识“已完结”的语义。
 struct BikaListItem: Identifiable, Sendable {
     /// 画卡片需要的公共投影。
     let card: ComicListItem
