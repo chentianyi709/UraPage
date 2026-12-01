@@ -31,8 +31,11 @@ final class AppDependencies {
     /// 通用设置的图片缓存 owner（磁盘上限 + 两份缓存的占用/清除）；在图片缓存 store 创建后构造并应用持久化上限。
     let imageCacheSettings: ImageCacheSettingsStore
 
-    /// 进程级 Reader 图片缓存；每个阅读页面仍使用独立 lease。
-    let readerImageCache = ReaderImageCacheStore()
+    /// 浏览图片与阅读页章节图共用的磁盘缓存；容量上限、保留时间与占用统计都针对它。
+    let imageDiskCache: ImageDiskCacheStore
+
+    /// 进程级 Reader 图片缓存（独立内存）；每个阅读页面仍使用独立 lease。
+    let readerImageCache: ReaderImageCacheStore
 
     /// 进程级下载调度 owner；资产与记录分别由资产库 actor 与持久化 actor 管理。
     let downloadManager: DownloadManager
@@ -81,18 +84,17 @@ final class AppDependencies {
 
         // 磁盘缓存是 App 级基础设施，创建失败同样属于无法继续运行的装配错误。
         do {
-            browsingImageStore = try BrowsingImageStore()
+            imageDiskCache = try ImageDiskCacheStore()
         } catch {
             preconditionFailure("图片磁盘缓存创建失败：\(error)")
         }
+        browsingImageStore = BrowsingImageStore(diskCache: imageDiskCache)
+        readerImageCache = ReaderImageCacheStore(diskCache: imageDiskCache)
 
         let sourceHost = AppSourceHost(plugins: plugins, imageStore: browsingImageStore)
         self.sourceHost = sourceHost
         shellModel = AppShellModel(host: sourceHost)
-        imageCacheSettings = ImageCacheSettingsStore(
-            imageStore: browsingImageStore,
-            readerCache: readerImageCache,
-        )
+        imageCacheSettings = ImageCacheSettingsStore(diskCache: imageDiskCache)
 
         downloadManager = DownloadManager(
             catalog: catalog,

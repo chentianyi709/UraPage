@@ -7,6 +7,7 @@ import Foundation
 /// 持久化命名空间前缀由 `AppIdentifierNamespace` 生成；版本段写在各 key 字符串里。
 enum AppConfiguration {
     enum ReaderImages {
+        /// 合并前的 Reader 独立磁盘缓存目录名；现在只用于启动时清理残留，不再创建缓存。
         static let cacheName = "UraPage.Reader"
         static let memoryCostLimit = 512 * 1024 * 1024
     }

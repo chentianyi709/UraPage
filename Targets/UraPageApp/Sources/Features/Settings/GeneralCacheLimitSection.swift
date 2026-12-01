@@ -1,6 +1,9 @@
 import SwiftUI
 
 /// 通用设置「缓存」分区：图片磁盘缓存上限。
+///
+/// 浏览图片与阅读页章节图共用一份磁盘，上限作用于两者合计；
+/// 滑块拖动中只改本地值，松手才写回 owner。
 struct GeneralCacheLimitSection: View {
     @Environment(\.imageCacheSettings) private var imageCacheSettings
 
@@ -12,6 +15,8 @@ struct GeneralCacheLimitSection: View {
             cacheLimitControl
         } header: {
             Text("缓存")
+        } footer: {
+            Text("上限对浏览图片与阅读页缓存合计生效，不含已下载作品。")
         }
     }
 
@@ -22,7 +27,7 @@ struct GeneralCacheLimitSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("图片磁盘缓存上限")
 
-                    Text("只限制浏览时缓存的图片，不含阅读页缓存与已下载作品")
+                    Text("浏览图片与阅读页缓存合计占用")
                         .font(.caption)
                         .foregroundStyle(Color.textSecondary)
                 }
@@ -75,10 +80,10 @@ struct GeneralCacheLimitSection: View {
     }
 
     private var minimumDiskSizeLimitGB: Int {
-        BrowsingImageConfiguration.minimumDiskSizeLimit / ByteSizeFormatting.bytesPerGB
+        ImageDiskCacheStore.minimumSizeLimit / ByteSizeFormatting.bytesPerGB
     }
 
     private var maximumDiskSizeLimitGB: Int {
-        BrowsingImageConfiguration.maximumDiskSizeLimit / ByteSizeFormatting.bytesPerGB
+        ImageDiskCacheStore.maximumSizeLimit / ByteSizeFormatting.bytesPerGB
     }
 }

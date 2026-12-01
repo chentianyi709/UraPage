@@ -48,8 +48,9 @@ struct UraPageApp: App {
                 await dependencies.downloadManager.startHostChangeObservation()
 
                 async let cleanup: Void = TemporaryFiles.removeStaleFiles()
+                async let legacyCacheCleanup: Void = ImageDiskCacheStore.removeLegacyReaderCache()
                 async let reconcile: Void = dependencies.downloadManager.reconcileAfterLaunch()
-                _ = await (cleanup, reconcile)
+                _ = await (cleanup, legacyCacheCleanup, reconcile)
             }
         }
     }

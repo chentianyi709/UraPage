@@ -13,19 +13,4 @@ enum BrowsingImageConfiguration {
 
     /// 普通浏览图片单次下载请求超时（秒）；显式指定，不用 Kingfisher 默认值。
     static let downloadTimeout: TimeInterval = 30
-
-    /// 共享图片磁盘缓存的默认上限（5 GiB）。
-    ///
-    /// 实际生效值来自通用设置的缓存上限档位（`ImageCacheSettingsStore` 持久化：
-    /// 默认 5 GiB、最小 1 GiB、最大 10 GiB）；此常量只作首次启动与无设置时的兜底。
-    static let defaultDiskSizeLimit = 5 * 1024 * 1024 * 1024
-
-    /// 磁盘缓存上限允许的最小档位（1 GiB）。
-    static let minimumDiskSizeLimit = 1 * 1024 * 1024 * 1024
-
-    /// 磁盘缓存上限允许的最大档位（10 GiB）。
-    static let maximumDiskSizeLimit = 10 * 1024 * 1024 * 1024
-
-    /// 共享磁盘缓存名称；不随来源或 scope 变化，避免多个磁盘实例指向同一目录。
-    static let diskCacheName = "browsing.images.v1"
 }
