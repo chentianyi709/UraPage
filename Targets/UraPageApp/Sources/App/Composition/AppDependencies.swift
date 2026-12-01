@@ -28,7 +28,7 @@ final class AppDependencies {
     /// 通用设置的外观偏好 owner（主题模式）；App 根视图应用、通用设置页修改。
     let appearanceSettings = AppearanceSettingsStore()
 
-    /// 通用设置的图片缓存 owner（磁盘上限 + 占用/清除）；在图片缓存 store 创建后构造并应用持久化上限。
+    /// 通用设置的图片缓存 owner（磁盘上限 + 两份缓存的占用/清除）；在图片缓存 store 创建后构造并应用持久化上限。
     let imageCacheSettings: ImageCacheSettingsStore
 
     /// 进程级 Reader 图片缓存；每个阅读页面仍使用独立 lease。
@@ -86,7 +86,10 @@ final class AppDependencies {
         let sourceHost = AppSourceHost(plugins: plugins, imageStore: browsingImageStore)
         self.sourceHost = sourceHost
         shellModel = AppShellModel(host: sourceHost)
-        imageCacheSettings = ImageCacheSettingsStore(imageStore: browsingImageStore)
+        imageCacheSettings = ImageCacheSettingsStore(
+            imageStore: browsingImageStore,
+            readerCache: readerImageCache,
+        )
 
         downloadManager = DownloadManager(
             catalog: catalog,

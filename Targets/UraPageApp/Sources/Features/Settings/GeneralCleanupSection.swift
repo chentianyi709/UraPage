@@ -19,7 +19,7 @@ struct GeneralCleanupSection: View {
         Section {
             CleanupActionRow(
                 title: model?.isClearingCache == true ? "正在清除图片缓存..." : "清除图片缓存",
-                detail: "清除只影响已缓存的图片，浏览时会按需重新下载。",
+                detail: "清除浏览图片与阅读页章节图，之后按需重新下载。",
                 status: cacheStatus,
                 isDisabled: model?.isClearingCache == true,
             ) {
@@ -29,7 +29,7 @@ struct GeneralCleanupSection: View {
             .alert(isPresented: $showsClearCacheConfirmation) {
                 confirmation(
                     title: "清除图片缓存？",
-                    message: "将清空 App 的图片磁盘缓存，浏览时会按需重新下载。",
+                    message: "将清空浏览图片与阅读页章节图的磁盘缓存，之后浏览或阅读时会按需重新下载。",
                 ) {
                     Task { await model?.clearCache() }
                 }

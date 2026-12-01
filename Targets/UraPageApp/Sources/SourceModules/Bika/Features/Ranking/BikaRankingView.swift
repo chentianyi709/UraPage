@@ -115,7 +115,7 @@ struct BikaRankingView: View {
     }
 
     /// 点榜单卡片：push 本源漫画详情，跨来源转换由导航入口统一处理。
-    private func open(_ item: ComicListItem) {
+    private func open(_ item: BikaListItem) {
         shell.navigator.push(BikaRoute.detail(item.identity))
     }
 
@@ -129,8 +129,8 @@ struct BikaRankingView: View {
 
 /// 一个周期的漫画榜内容：整份榜单一次性展示，没有分页。
 private struct BikaComicRankingPageContent: View {
-    let model: ComicPagingModel<BikaComicRankingPeriod, Int>
-    let onSelectComic: (ComicListItem) -> Void
+    let model: PagingModel<BikaListItem, BikaComicRankingPeriod, Int>
+    let onSelectComic: (BikaListItem) -> Void
 
     var body: some View {
         InitialLoadView(

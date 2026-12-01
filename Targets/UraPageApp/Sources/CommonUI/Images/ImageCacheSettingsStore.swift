@@ -5,15 +5,16 @@ import SwiftUI
 /// 通用设置里图片缓存分区的 owner（用户可变上限 + 运行期查询）。
 ///
 /// 上限：读写持久化值（档位见 `BrowsingImageConfiguration` 的最小/最大/默认），
-/// 并在共享图片缓存 owner 上立即生效。占用与清除委托给该 owner（同步磁盘 IO 由它离开调用方执行器）。
-/// 这里只保留状态与字节数，展示文案与格式化由页面负责。
+/// 并在共享图片缓存 owner 上立即生效——只约束浏览图片，阅读页缓存不受此上限约束。
+/// 占用与清除覆盖两份独立磁盘缓存（浏览图片＋阅读页章节图），委托给各自的 owner
+/// （同步磁盘 IO 由它们离开调用方执行器）。这里只保留状态与字节数，展示文案与格式化由页面负责。
 @MainActor
 @Observable
 final class ImageCacheSettingsStore {
     /// 当前磁盘缓存上限（字节）。
     private(set) var diskSizeLimitBytes: Int
 
-    /// 当前占用状态；页面据此显示大小或加载／失败图标。
+    /// 当前占用状态（浏览图片缓存＋阅读页缓存）；页面据此显示大小或加载／失败图标。
     private(set) var diskUsageState: StorageUsageState = .loading
 
     /// 正在清除缓存：期间禁用清除按钮。
@@ -24,9 +25,11 @@ final class ImageCacheSettingsStore {
 
     @ObservationIgnored private let userDefaults = UserDefaults.standard
     @ObservationIgnored private let imageStore: BrowsingImageStore
+    @ObservationIgnored private let readerCache: ReaderImageCacheStore
 
-    init(imageStore: BrowsingImageStore) {
+    init(imageStore: BrowsingImageStore, readerCache: ReaderImageCacheStore) {
         self.imageStore = imageStore
+        self.readerCache = readerCache
         let limit: Int = userDefaults.storedValue(
             forKey: AppConfiguration.Storage.imageCacheDiskSizeLimit,
             default: BrowsingImageConfiguration.defaultDiskSizeLimit,
@@ -43,19 +46,22 @@ final class ImageCacheSettingsStore {
         imageStore.setDiskSizeLimit(bytes: bytes)
     }
 
-    /// 读取当前占用；页面出现与清除完成后调用。
+    /// 读取当前占用（两份磁盘缓存之和）；页面出现与清除完成后调用。
     ///
-    /// 读取期间保留上一次的值（与旧项目一致，避免刷新时闪一下「计算中…」）；
+    /// 读取期间保留上一次的值，避免刷新时闪一下加载图标；
     /// 只回写最后一次发起的结果，旧读取不能覆盖清除后的新大小。
     func refreshUsage() async {
         usageGeneration &+= 1
         let generation = usageGeneration
 
         do {
-            let bytes = try await imageStore.totalDiskSize()
+            // 浏览图片与阅读页章节图分属两份磁盘缓存，都计入「图片缓存」。
+            async let browsingBytes = imageStore.totalDiskSize()
+            async let readerBytes = readerCache.totalDiskSize()
+            let (browsing, reader) = try await (browsingBytes, readerBytes)
             guard generation == usageGeneration, !Task.isCancelled else { return }
 
-            diskUsageState = .available(bytes: bytes)
+            diskUsageState = .available(bytes: browsing + reader)
         } catch {
             guard generation == usageGeneration, !Task.isCancelled else { return }
 
@@ -64,9 +70,10 @@ final class ImageCacheSettingsStore {
         }
     }
 
-    /// 清空共享磁盘缓存并刷新占用，返回是否成功（失败的提示由页面负责）。
+    /// 清空两份磁盘缓存并刷新占用，返回是否全部成功（失败的提示由页面负责）。
     ///
-    /// 失败时也刷新占用：删了一半也要展示当前真实大小，不静默吞掉。
+    /// 两份缓存是独立存储：分别尝试清除，一份失败不能让另一份跳过；只要有一份失败就返回 `false`。
+    /// 无论成功失败都刷新占用，展示清除后的真实大小。
     @discardableResult
     func clearCache() async -> Bool {
         isClearing = true
@@ -74,16 +81,25 @@ final class ImageCacheSettingsStore {
             isClearing = false
         }
 
+        // 先作废清除前发起的占用读取，避免旧结果在清除过程中短暂回写旧大小。
+        usageGeneration &+= 1
+
+        var succeeded = true
         do {
             try await imageStore.clearDiskCache()
         } catch {
-            AppLogger.warning("图片缓存清除失败", category: "App.Settings")
-            await refreshUsage()
-            return false
+            succeeded = false
+            AppLogger.warning("浏览图片缓存清除失败", category: "App.Settings")
+        }
+        do {
+            try await readerCache.clearDiskCache()
+        } catch {
+            succeeded = false
+            AppLogger.warning("阅读页缓存清除失败", category: "App.Settings")
         }
 
         await refreshUsage()
-        return true
+        return succeeded
     }
 }
 

@@ -4,7 +4,7 @@ extension BikaSourceClient {
     /// 请求指定周期的完整漫画榜。
     ///
     /// 单次请求的完整榜单，不在来源层去重；单张坏卡片跳过。
-    func comicRanking(period: BikaComicRankingPeriod) async throws -> [ComicListItem] {
+    func comicRanking(period: BikaComicRankingPeriod) async throws -> [BikaListItem] {
         let response = try await read { state in
             try await state.session
                 .request(
@@ -20,7 +20,7 @@ extension BikaSourceClient {
         }
 
         return SourceItemMapping
-            .compactMap(response.comics, category: "Bika.Ranking") { makeBikaComicListItem(from: $0) }
+            .compactMap(response.comics, category: "Bika.Ranking") { makeBikaListItem(from: $0) }
     }
 
     /// 请求完整骑士榜，保留服务端返回的用户顺序。

@@ -6,7 +6,7 @@ func makeBikaComicListItem(from comic: BikaComicListItemDTO) -> ComicListItem? {
     makeBikaComicListItem(id: comic.id, title: comic.title, author: comic.author, thumb: comic.thumb)
 }
 
-/// `/comics` 列表专用：公共卡片投影 + 本源完结状态，供封面「已完成」标签使用。
+/// `/comics` 列表专用：公共卡片投影 + 本源完结状态，供封面「已完结」标签使用。
 func makeBikaListItem(from comic: BikaComicListItemDTO) -> BikaListItem? {
     guard let card = makeBikaComicListItem(from: comic) else {
         return nil

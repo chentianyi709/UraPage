@@ -22,7 +22,7 @@ struct GeneralCacheLimitSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("图片磁盘缓存上限")
 
-                    Text("只限制浏览时缓存的图片，不影响已下载的作品")
+                    Text("只限制浏览时缓存的图片，不含阅读页缓存与已下载作品")
                         .font(.caption)
                         .foregroundStyle(Color.textSecondary)
                 }

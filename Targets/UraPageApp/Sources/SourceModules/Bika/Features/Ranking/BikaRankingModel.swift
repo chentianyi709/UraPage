@@ -7,9 +7,9 @@ import Observation
 @MainActor
 @Observable
 final class BikaRankingModel {
-    let daily: ComicPagingModel<BikaComicRankingPeriod, Int>
-    let weekly: ComicPagingModel<BikaComicRankingPeriod, Int>
-    let monthly: ComicPagingModel<BikaComicRankingPeriod, Int>
+    let daily: PagingModel<BikaListItem, BikaComicRankingPeriod, Int>
+    let weekly: PagingModel<BikaListItem, BikaComicRankingPeriod, Int>
+    let monthly: PagingModel<BikaListItem, BikaComicRankingPeriod, Int>
     let knights: SourceValueLoadModel<[BikaKnightRankingItem]>
 
     init(services: BikaServices) {
@@ -24,7 +24,7 @@ final class BikaRankingModel {
     /// 指定周期的漫画榜状态。
     func comicRankingModel(
         for period: BikaComicRankingPeriod,
-    ) -> ComicPagingModel<BikaComicRankingPeriod, Int> {
+    ) -> PagingModel<BikaListItem, BikaComicRankingPeriod, Int> {
         switch period {
         case .daily:
             daily
@@ -49,9 +49,9 @@ final class BikaRankingModel {
     private static func makeComicRankingModel(
         services: BikaServices,
         period: BikaComicRankingPeriod,
-    ) -> ComicPagingModel<BikaComicRankingPeriod, Int> {
-        ComicPagingModel(loadPage: { query, _ in
-            try await ComicPageSlice(
+    ) -> PagingModel<BikaListItem, BikaComicRankingPeriod, Int> {
+        PagingModel(loadPage: { query, _ in
+            try await PageSlice<BikaListItem, Int>(
                 items: services.comicRanking(period: query),
                 continuation: .end,
             )
