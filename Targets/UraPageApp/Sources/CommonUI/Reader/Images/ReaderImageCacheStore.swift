@@ -1,31 +1,22 @@
 import Foundation
 import Kingfisher
+import UIKit
 
 /// 持有 App 进程内唯一的 Reader 图片缓存，并为每次阅读创建独立 lease。
 ///
-/// 磁盘缓存与浏览图片缓存是两份独立存储；通用设置把它们合并统计、「清除图片缓存」时一起清空，
-/// 磁盘上限滑块仍只约束浏览图片。
+/// 内存独立于浏览图片缓存（独立上限＋session ownership）；磁盘与浏览图片共用
+/// `ImageDiskCacheStore`，因此两份缓存合计受同一个容量上限与保留时间约束。
 final nonisolated class ReaderImageCacheStore: Sendable {
     let cache: ImageCache
     private let ownership: ReaderImageCacheOwnership
 
-    /// 创建与普通图片缓存隔离的 Reader 专用缓存。
-    init() {
-        cache = ImageCache(name: AppConfiguration.ReaderImages.cacheName)
-        cache.memoryStorage.config.totalCostLimit = AppConfiguration.ReaderImages.memoryCostLimit
+    /// 创建 Reader 专用内存缓存，磁盘复用共享后端。
+    init(diskCache: ImageDiskCacheStore) {
+        let memoryStorage = MemoryStorage.Backend<UIImage>(
+            config: MemoryStorage.Config(totalCostLimit: AppConfiguration.ReaderImages.memoryCostLimit),
+        )
+        cache = diskCache.makeCache(memory: memoryStorage)
         ownership = ReaderImageCacheOwnership(cache: cache)
-    }
-
-    /// 当前磁盘缓存占用（字节），供通用设置统计图片缓存；目录统计是同步 IO，因此离开调用方执行器。
-    @concurrent
-    func totalDiskSize() async throws -> Int {
-        try Int(cache.diskStorage.totalSize())
-    }
-
-    /// 清空阅读页磁盘缓存，供通用设置「清除图片缓存」；已解码的内存位图不受影响，当前页面不闪白。
-    @concurrent
-    func clearDiskCache() async throws {
-        try cache.diskStorage.removeAll()
     }
 
     /// 为一个 ReaderSession 创建独立的内存显示 ownership。

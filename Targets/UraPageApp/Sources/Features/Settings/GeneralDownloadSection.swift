@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// 通用设置「下载」分区：两个并发上限滑块。
+/// 通用设置「下载」分区：顶部「存在下载任务时阻止屏幕熄屏」开关，下面两个并发上限滑块。
 ///
-/// 版式与「缓存」分区的磁盘上限一致：标题＋当前值、1 步进的滑块、两端刻度；
+/// 滑块版式与「缓存」分区的磁盘上限一致：标题＋当前值、1 步进的滑块、两端刻度；
 /// 说明文字放在标题下方（与「阅读历史」分区一致），拖动中只显示本地值，松手才写回 owner。
 struct GeneralDownloadSection: View {
     @Environment(\.downloadSettings) private var downloadSettings
+
+    /// 设置页的清理 owner；未创建完成时清除入口保持禁用。
+    let cleanup: GeneralCleanupModel?
 
     /// 拖拽中的作品数；松手前不落库。
     @State private var editingWorkLimit: Double?
@@ -13,8 +16,20 @@ struct GeneralDownloadSection: View {
     /// 拖拽中的页并发；松手前不落库。
     @State private var editingPageConcurrency: Double?
 
+    @State private var showsClearDownloadsConfirmation = false
+
     var body: some View {
         Section {
+            Toggle(isOn: keepScreenAwakeBinding) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("存在下载任务时阻止屏幕熄屏")
+
+                    Text("有排队或下载中的作品时保持屏幕常亮")
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+
             DownloadConcurrencyRow(
                 title: "同时下载的作品数",
                 detail: "每个来源单独计算，多出的作品排队",
@@ -36,11 +51,44 @@ struct GeneralDownloadSection: View {
                 downloadSettings.selectPageConcurrencyPerWork(Int(value))
                 editingPageConcurrency = nil
             }
+
+            CleanupActionRow(
+                title: cleanup?.isClearingDownloads == true ? "正在清除下载记录..." : "清除下载记录",
+                detail: "会删除全部下载记录及已下载的本地图片，正在下载的任务会一并停止。",
+                status: downloadsStatus,
+                isDisabled: cleanup?.isClearingData ?? true,
+            ) {
+                showsClearDownloadsConfirmation = true
+            }
+            .alert(isPresented: $showsClearDownloadsConfirmation) {
+                cleanupConfirmation(
+                    title: "清除下载记录？",
+                    message: "将删除全部下载记录和已下载的本地图片，正在下载的任务会一并停止。",
+                ) {
+                    Task { await cleanup?.clearDownloads() }
+                }
+            }
+
         } header: {
             Text("下载")
         } footer: {
             Text("全部作品合计最多同时处理 \(AppConfiguration.Downloads.maximumInFlightPageTasks) 页，其余排队。")
         }
+    }
+
+    /// 下载资产占用：大小／加载图标／失败图标。
+    private var downloadsStatus: CleanupRowStatus? {
+        guard let cleanup else { return nil }
+
+        return .usage(cleanup.downloadsUsageState)
+    }
+
+    /// 屏幕常亮开关：读 owner，改动立即落库并由控制器重新求值。
+    private var keepScreenAwakeBinding: Binding<Bool> {
+        Binding(
+            get: { downloadSettings.keepsScreenAwakeWhileDownloading },
+            set: { downloadSettings.selectKeepsScreenAwakeWhileDownloading($0) },
+        )
     }
 
     /// 滑块值：拖拽中用本地值，静止时读 owner（页面不直接读写持久化）。

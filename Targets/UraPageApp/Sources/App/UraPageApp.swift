@@ -44,11 +44,13 @@ struct UraPageApp: App {
             // 清理只删除早于本次启动基准的文件，不会碰到对账新产生的临时文件。
             .task {
                 dependencies.downloadToastNotifier.start()
+                dependencies.downloadScreenAwake.start()
                 await dependencies.downloadManager.startHostChangeObservation()
 
                 async let cleanup: Void = TemporaryFiles.removeStaleFiles()
+                async let legacyCacheCleanup: Void = ImageDiskCacheStore.removeLegacyReaderCache()
                 async let reconcile: Void = dependencies.downloadManager.reconcileAfterLaunch()
-                _ = await (cleanup, reconcile)
+                _ = await (cleanup, legacyCacheCleanup, reconcile)
             }
         }
     }

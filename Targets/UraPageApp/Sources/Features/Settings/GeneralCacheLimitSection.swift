@@ -1,17 +1,45 @@
 import SwiftUI
 
 /// 通用设置「缓存」分区：图片磁盘缓存上限。
+///
+/// 浏览图片与阅读页章节图共用一份磁盘，上限作用于两者合计；
+/// 滑块拖动中只改本地值，松手才写回 owner。
 struct GeneralCacheLimitSection: View {
     @Environment(\.imageCacheSettings) private var imageCacheSettings
+
+    /// 设置页的清理 owner；未创建完成时清除入口保持禁用。
+    let cleanup: GeneralCleanupModel?
 
     /// 滑块拖拽中的本地上限（GB）；松手时才写回 owner，避免拖动过程反复落库。
     @State private var editingLimitGB: Double?
 
+    @State private var showsClearCacheConfirmation = false
+
     var body: some View {
         Section {
             cacheLimitControl
+
+            CleanupActionRow(
+                title: cleanup?.isClearingCache == true ? "正在清除图片缓存..." : "清除图片缓存",
+                detail: "清除浏览图片与阅读页章节图，之后按需重新下载。",
+                status: cacheStatus,
+                isDisabled: cleanup?.isClearingCache ?? true,
+            ) {
+                showsClearCacheConfirmation = true
+            }
+            // 确认框挂在自己的行上：`Section` 上挂 `.alert` 不会呈现（点了没有任何反应）。
+            .alert(isPresented: $showsClearCacheConfirmation) {
+                cleanupConfirmation(
+                    title: "清除图片缓存？",
+                    message: "将清空浏览图片与阅读页章节图的磁盘缓存，之后浏览或阅读时会按需重新下载。",
+                ) {
+                    Task { await cleanup?.clearCache() }
+                }
+            }
         } header: {
             Text("缓存")
+        } footer: {
+            Text("上限对浏览图片与阅读页缓存合计生效，不含已下载作品。")
         }
     }
 
@@ -22,7 +50,7 @@ struct GeneralCacheLimitSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("图片磁盘缓存上限")
 
-                    Text("只限制浏览时缓存的图片，不含阅读页缓存与已下载作品")
+                    Text("浏览图片与阅读页缓存合计占用")
                         .font(.caption)
                         .foregroundStyle(Color.textSecondary)
                 }
@@ -74,11 +102,18 @@ struct GeneralCacheLimitSection: View {
         )
     }
 
+    /// 图片缓存占用：大小／加载图标／失败图标。
+    private var cacheStatus: CleanupRowStatus? {
+        guard let cleanup else { return nil }
+
+        return .usage(cleanup.cacheUsageState)
+    }
+
     private var minimumDiskSizeLimitGB: Int {
-        BrowsingImageConfiguration.minimumDiskSizeLimit / ByteSizeFormatting.bytesPerGB
+        ImageDiskCacheStore.minimumSizeLimit / ByteSizeFormatting.bytesPerGB
     }
 
     private var maximumDiskSizeLimitGB: Int {
-        BrowsingImageConfiguration.maximumDiskSizeLimit / ByteSizeFormatting.bytesPerGB
+        ImageDiskCacheStore.maximumSizeLimit / ByteSizeFormatting.bytesPerGB
     }
 }

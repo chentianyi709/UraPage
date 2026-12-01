@@ -33,6 +33,8 @@ extension DownloadManager {
         let comic = transfer.identity
         if runRegistry.coverRun(comic)?.token == token {
             runRegistry.removeCoverRun(comic)
+            // 封面任务结束可能已经是最后一个下载任务；通知常亮控制器重新求值。
+            publishStructural()
         }
     }
 
