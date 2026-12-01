@@ -3,6 +3,17 @@ import Foundation
 // MARK: - 读取
 
 extension DownloadManager {
+    /// 是否存在待处理的下载任务：排队、启动中、运行中或封面任务任一存在即为真。
+    ///
+    /// 封面是独立下载任务，可能没有章节 run；只看内存登记，不读库，
+    /// 供屏幕常亮开关判断「现在需不需要阻止熄屏」。
+    func hasPendingOrActiveDownloads() -> Bool {
+        !runRegistry.pendingRuns.isEmpty
+            || !runRegistry.startingWorks.isEmpty
+            || !runRegistry.activeComicIDs.isEmpty
+            || !runRegistry.coverComicIDs.isEmpty
+    }
+
     /// 一页下载记录聚合：统一按 addedAt 倒序（最新添加在前），状态变化不改变位置；
     /// 运行中的作品用运行时快照替换持久化投影（排序规则见 `DownloadPersistence.summariesPage`）。
     ///

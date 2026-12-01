@@ -46,6 +46,9 @@ final class AppDependencies {
     /// 下载完成提示订阅者；启动时订阅下载变更流并在完成时弹 Toast。
     let downloadToastNotifier: DownloadToastNotifier
 
+    /// 下载期间的屏幕常亮控制；开关在通用设置，订阅下载变更流求值。
+    let downloadScreenAwake: DownloadScreenAwakeController
+
     let readerSettings = ReaderSettingsStore()
 
     /// 三来源共用的新格式阅读记录；进度写入由 ReaderProgressRecorder 串行化。
@@ -101,6 +104,11 @@ final class AppDependencies {
         )
         downloadSettings.attach(manager: downloadManager)
         downloadToastNotifier = DownloadToastNotifier(manager: downloadManager)
+
+        downloadScreenAwake = DownloadScreenAwakeController(
+            manager: downloadManager,
+            settings: downloadSettings,
+        )
 
         readingHistorySettings = ReadingHistorySettingsStore(historyStore: readingHistory)
         readerProgressRecorder = ReaderProgressRecorder(store: readingHistory)

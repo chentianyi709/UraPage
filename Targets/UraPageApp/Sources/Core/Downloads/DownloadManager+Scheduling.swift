@@ -93,6 +93,11 @@ extension DownloadManager {
             for waiter in runRegistry.takeStartingWaiters(for: comic) {
                 waiter.resume()
             }
+            // 启动被暂停／删除／读库失败中止时没有 active run，必须补一条变更事件；
+            // 否则屏幕常亮控制器收到不到「启动结束」，会一直保持在开启状态。
+            if !runRegistry.hasActiveRun(comic) {
+                publishStructural()
+            }
         }
 
         let display: DownloadWorkDisplay?
@@ -124,7 +129,6 @@ extension DownloadManager {
         }
         // 作品运行只负责章节；封面由独立封面任务处理，不在此等待也不占本运行的名额。
         guard chapters.contains(where: { $0.state == .queued }) else {
-            publishStructural()
             return
         }
 
@@ -191,6 +195,7 @@ extension DownloadManager {
         if let coverRun = runRegistry.removeCoverRun(comic) {
             coverRun.task.cancel()
             await coverRun.task.value
+            publishStructural()
         }
         if let task = runRegistry.activeTask(for: comic) {
             task.cancel()

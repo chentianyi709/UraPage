@@ -78,6 +78,10 @@ enum AppConfiguration {
         static let downloadPageConcurrencyPerWork = AppIdentifierNamespace
             .make("v1.download-page-concurrency-per-work")
 
+        /// 通用设置的「存在下载任务时阻止屏幕熄屏」（Bool）；由下载设置 owner 读写。
+        static let downloadKeepsScreenAwake = AppIdentifierNamespace
+            .make("v1.download-keeps-screen-awake")
+
         /// 通用设置的阅读历史保留时长（`ReadingHistoryRetention` raw value）；由阅读历史设置 owner 读写。
         static let readingHistoryRetentionDays = AppIdentifierNamespace
             .make("v1.reading-history-retention-days")

@@ -2,10 +2,11 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// 通用设置「下载」分区的 owner：并发上限的持久化与下发。
+/// 通用设置「下载」分区的 owner：并发上限与屏幕常亮开关的持久化。
 ///
-/// 只保存用户可变值，默认值与可选范围来自 `AppConfiguration.Downloads`；写入后立即推给下载调度
-/// owner：提高作品上限会补位排队作品，降低不打断在跑作品，页并发在下一批页生效。
+/// 并发上限写入后推给下载调度 owner：提高作品上限会补位排队作品，降低不打断在跑作品，
+/// 页并发在下一批页生效。屏幕常亮开关默认关闭，由 `DownloadScreenAwakeController`
+/// 通过 Observation 读取并控制系统 idle timer，不经过调度下发队列。
 @MainActor
 @Observable
 final class DownloadSettingsStore {
@@ -14,6 +15,9 @@ final class DownloadSettingsStore {
 
     /// 单作品内并发处理的页数。
     private(set) var pageConcurrencyPerWork: Int
+
+    /// 存在下载任务时是否阻止屏幕自动熄屏；默认关闭。
+    private(set) var keepsScreenAwakeWhileDownloading: Bool
 
     @ObservationIgnored private let userDefaults: UserDefaults
 
@@ -40,6 +44,10 @@ final class DownloadSettingsStore {
             ),
             to: AppConfiguration.Downloads.pageConcurrencyPerWorkRange,
         )
+        // 缺省即关闭：bool(forKey:) 对未写入的键返回 false。
+        keepsScreenAwakeWhileDownloading = userDefaults.bool(
+            forKey: AppConfiguration.Storage.downloadKeepsScreenAwake,
+        )
     }
 
     /// 接入调度 owner；组合根在创建它之后调用一次。
@@ -65,6 +73,14 @@ final class DownloadSettingsStore {
         pageConcurrencyPerWork = next
         userDefaults.set(next, forKey: AppConfiguration.Storage.downloadPageConcurrencyPerWork)
         applyToManager()
+    }
+
+    /// 切换「存在下载任务时阻止屏幕熄屏」。
+    func selectKeepsScreenAwakeWhileDownloading(_ value: Bool) {
+        guard value != keepsScreenAwakeWhileDownloading else { return }
+
+        keepsScreenAwakeWhileDownloading = value
+        userDefaults.set(value, forKey: AppConfiguration.Storage.downloadKeepsScreenAwake)
     }
 
     /// 把当前上限推给调度 owner；两者总是一起下发，避免中间态。
