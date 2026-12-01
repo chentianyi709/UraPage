@@ -3,7 +3,8 @@ import Observation
 
 /// 通用设置「清理」分区的页面状态与动作 owner。
 ///
-/// 四个清理入口的进行态、错误文案与「清理其他数据」的检查结果集中在这里；
+/// 数据入口的进行态与互斥、图片缓存的清除态（转发 `ImageCacheSettingsStore`）、下载资产占用，
+/// 以及「清理其他数据」的检查结果集中在这里；失败提示统一经 `ToastCenter` 给出，
 /// 视图只负责展示与二次确认，避免把下载／阅读历史的错误映射散落在页面里。
 @MainActor
 @Observable
@@ -179,13 +180,16 @@ final class GeneralCleanupModel {
     /// 用户确认后执行清理，并按结果给出提示。
     func cleanOtherData() async {
         guard !isClearingData, let cleanup else { return }
-        guard let removedCount = await cleanup.clean() else {
+
+        let removedCount = await cleanup.clean()
+
+        // 即使记录侧失败，前两类删除也可能已经执行；占用必须按真实结果重新读取。
+        await refreshDownloadsUsage()
+
+        guard let removedCount else {
             ToastCenter.shared.show("清理失败，请稍后重试。", type: .error)
             return
         }
-
-        // 清理会删除不可读下载记录与孤立资产，占用数字需要重新读取。
-        await refreshDownloadsUsage()
 
         ToastCenter.shared.show("已清理 \(removedCount) 项", type: .success)
     }
@@ -231,17 +235,20 @@ final class GeneralCleanupModel {
     }
 
     /// 二次确认的明细：下载记录含其资产，阅读记录只删记录行；
-    /// 孤立资产与导出残留只在有内容时列出，避免用户误以为每次都会删除这类数据。
+    /// 只列出本次确实要删的类别，为零的类别不出现，避免「下载记录 0 条」这类噪音。
     var otherDataCleanupMessage: String {
         guard case let .scanned(downloads, orphanedAssetCount, readingHistory, exportResidue) = cleanup?.phase
         else {
             return "将删除无法读取的记录、无记录的孤立下载资产及其本地文件；正常数据不会被删除。"
         }
 
-        var parts = [
-            "将删除无法读取的下载记录 \(downloads.totalCount) 条（含其本地资产）",
-            "阅读记录 \(readingHistory) 条",
-        ]
+        var parts: [String] = []
+        if downloads.totalCount > 0 {
+            parts.append("无法读取的下载记录 \(downloads.totalCount) 条（含其本地资产）")
+        }
+        if readingHistory > 0 {
+            parts.append("阅读记录 \(readingHistory) 条")
+        }
         if orphanedAssetCount > 0 {
             parts.append("无记录的孤立下载资产 \(orphanedAssetCount) 项")
         }
@@ -249,7 +256,12 @@ final class GeneralCleanupModel {
             parts.append("导出中断残留的压缩包 \(exportResidue) 份")
         }
 
-        return parts.joined(separator: "、") + "；正常数据不会被删除。"
+        // 清理后重扫会让四类都归零，此时保留一句笼统说明，避免拼出「将删除；」这样的半句。
+        let detail = parts.isEmpty
+            ? "无法读取的记录、无记录的孤立下载资产及其本地文件"
+            : parts.joined(separator: "、")
+
+        return "将删除\(detail)；正常数据不会被删除。"
     }
 
     /// 清除下载失败时优先使用资产／删除错误自带的提示，避免用户对着「稍后重试」反复尝试。
