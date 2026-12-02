@@ -3,7 +3,8 @@ import SwiftUI
 
 /// 绅士详情页：在线详情与下载快照共用公共详情骨架。
 ///
-/// 绅士网页只有一个章节；发布者、分类与标签作为详情导航值随下载快照一起保存。
+/// 章节目录来自详情页的章节列表：单章节作品没有列表，合成唯一章节；多章节作品按阅读顺序展示。
+/// 发布者、分类与标签作为详情导航值随下载快照一起保存。
 struct ShenshiComicDetailView: View {
     @Environment(\.appShell) private var shell
     @Environment(\.shenshiServices) private var services
@@ -71,16 +72,34 @@ struct ShenshiComicDetailView: View {
         )
     }
 
-    /// 在线详情映射：唯一章节同时用于阅读、下载与章节弹窗。
+    /// 在线详情映射：章节列表同时用于阅读、下载与章节弹窗。
+    ///
+    /// 单章节作品没有章节目录，合成唯一章节（章节 ID 等于作品 ID）；多章节作品按阅读顺序排列。
     private static func loadPresentation(
         services: ShenshiServices,
         identity: ComicIdentity,
     ) async throws -> ComicDetailPresentation {
         let sourceDetail = try await services.detail(for: identity)
-        let chapterIdentity = ChapterIdentity(
-            comic: sourceDetail.identity,
-            chapterID: sourceDetail.identity.comicID,
-        )
+        let chapters: [DownloadChapterCandidate] = if sourceDetail.chapterLoadFailure {
+            []
+        } else if sourceDetail.chapters.isEmpty {
+            [
+                DownloadChapterCandidate(
+                    identity: ChapterIdentity(
+                        comic: sourceDetail.identity,
+                        chapterID: sourceDetail.identity.comicID,
+                    ),
+                    title: sourceDetail.title,
+                    order: 0,
+                ),
+            ]
+        } else {
+            sourceDetail.chapters.downloadChapterCandidates(
+                identity: \.identity,
+                title: \.title,
+            )
+        }
+
         let navigation = ShenshiDownloadedDetailNavigation(
             publisher: sourceDetail.publisher,
             category: sourceDetail.category,
@@ -89,20 +108,16 @@ struct ShenshiComicDetailView: View {
         let snapshot = try DownloadedComicDetailSnapshot(
             detail: sourceDetail,
             sourceNavigationData: JSONEncoder().encode(navigation),
-            showsChaptersButton: false,
-        )
-        let chapter = DownloadChapterCandidate(
-            identity: chapterIdentity,
-            title: sourceDetail.title,
-            order: 0,
+            showsChaptersButton: chapters.count > 1,
         )
         return ComicDetailPresentation(
             detail: snapshot,
-            readerChapters: [chapter],
-            downloadCandidates: [chapter],
-            chapterPickerChapters: [chapter],
+            readerChapters: chapters,
+            downloadCandidates: chapters,
+            chapterPickerChapters: chapters,
             relatedComics: sourceDetail.relatedComics,
             commentCount: sourceDetail.commentCount,
+            chapterLoadFailure: sourceDetail.chapterLoadFailure,
         )
     }
 }

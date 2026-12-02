@@ -196,32 +196,6 @@ struct ComicDetailContentView<Related: View>: View {
     }
 }
 
-extension ComicDetailContentView where Related == EmptyView {
-    /// 没有相关推荐区的详情内容。
-    init(
-        detail: DownloadedComicDetailSnapshot,
-        onStartReading: (() -> Void)?,
-        readingProgress: ComicDetailReadingProgress? = nil,
-        hasMultipleChapters: Bool = false,
-        onContinueReading: (() -> Void)? = nil,
-        onSelectAuthorName: @escaping (Int, String) -> Void,
-        onSelectTag: @escaping (ComicTagKind, String) -> Void,
-        copyContentProvider: ComicDetailCopyProvider? = nil,
-    ) {
-        self.init(
-            detail: detail,
-            onStartReading: onStartReading,
-            readingProgress: readingProgress,
-            hasMultipleChapters: hasMultipleChapters,
-            onContinueReading: onContinueReading,
-            onSelectAuthorName: onSelectAuthorName,
-            onSelectTag: onSelectTag,
-            copyContentProvider: copyContentProvider,
-            related: { EmptyView() },
-        )
-    }
-}
-
 /// 详情页展示阅读位置所需的最小快照；持久化与恢复由公共阅读记录负责。
 struct ComicDetailReadingProgress: Sendable {
     let chapterTitle: String

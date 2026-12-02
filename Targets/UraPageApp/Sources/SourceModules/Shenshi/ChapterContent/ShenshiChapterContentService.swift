@@ -17,12 +17,13 @@ actor ShenshiChapterContentService: SourceChapterContentService {
         self.client = client
     }
 
-    /// 打开当前作品的唯一章节，并把页面请求描述封装进独立句柄。
+    /// 打开指定章节，并把页面请求描述封装进独立句柄。
     func openChapter(_ identity: ChapterIdentity) async throws -> any SourceOpenedChapter {
         guard identity.comic.sourceID == sourceID,
               !identity.comic.comicID.isEmpty,
-              identity.chapterID == identity.comic.comicID,
-              identity.comic.comicID.utf8.allSatisfy({ (48 ... 57).contains($0) })
+              identity.comic.comicID.utf8.allSatisfy({ (48 ... 57).contains($0) }),
+              !identity.chapterID.isEmpty,
+              identity.chapterID.utf8.allSatisfy({ (48 ... 57).contains($0) })
         else {
             throw ComicSourceError.invalidIdentity
         }
