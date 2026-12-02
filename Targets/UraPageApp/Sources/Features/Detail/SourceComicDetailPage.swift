@@ -119,6 +119,9 @@ struct SourceComicDetailPage<Navigation: Decodable & Sendable, Related: View>: V
             isPresented: $isChaptersSheetPresented,
             chapters: model?.value?.chapterPickerChapters ?? [],
             title: \.title,
+            failureMessage: model?.value?.chapterLoadFailure == true
+                ? "章节信息加载失败，请关闭后重新进入详情重试。"
+                : nil,
             lastReadChapterID: readingProgress?.pageIdentity.chapter,
             onSelect: { chapter in
                 if let presentation = model?.value {

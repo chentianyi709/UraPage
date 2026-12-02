@@ -5,6 +5,7 @@ func makeBikaComicDetail(
     from comic: BikaComicDetailDTO,
     chapterDTOs: [BikaEpisodeDTO],
     requestedIdentity: ComicIdentity,
+    chapterLoadFailure: Bool = false,
 ) throws -> BikaComicDetail {
     // 主详情必须仍然对应请求 identity，避免把服务端错配内容提交到当前 route。
     guard comic.id == requestedIdentity.comicID else {
@@ -66,6 +67,7 @@ func makeBikaComicDetail(
         commentCount: comic.commentsCount,
         updatedDateText: makeBikaUpdatedDateText(comic.updatedAt),
         chapters: chapters,
+        chapterLoadFailure: chapterLoadFailure,
     )
 }
 

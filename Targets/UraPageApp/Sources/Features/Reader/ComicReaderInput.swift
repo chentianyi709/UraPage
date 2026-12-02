@@ -29,6 +29,11 @@ struct ComicReaderInput: Hashable, Sendable {
     let initialChapterIdentity: ChapterIdentity
     let contentMode: ComicContentMode
 
+    /// 初始章节的展示标题；用于章节内容加载失败时指出具体章节。
+    var initialChapterTitle: String? {
+        chapters.first { $0.identity == initialChapterIdentity }?.title
+    }
+
     /// 返回 snapshot 中已经绑定来源的漫画 identity。
     var comicIdentity: ComicIdentity {
         comicSnapshot.identity

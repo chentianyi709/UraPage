@@ -138,10 +138,12 @@ struct BikaComicDetailView: View {
             sourceNavigationData: JSONEncoder().encode(navigation),
             showsChaptersButton: sourceDetail.showsChaptersButton,
         )
-        let chapters = sourceDetail.chapters.downloadChapterCandidates(
-            identity: \.identity,
-            title: \.title,
-        )
+        let chapters = sourceDetail.chapterLoadFailure
+            ? []
+            : sourceDetail.chapters.downloadChapterCandidates(
+                identity: \.identity,
+                title: \.title,
+            )
         return ComicDetailPresentation(
             detail: snapshot,
             readerChapters: chapters,
@@ -149,6 +151,7 @@ struct BikaComicDetailView: View {
             chapterPickerChapters: chapters,
             isLiked: sourceDetail.isLiked,
             commentCount: sourceDetail.commentCount,
+            chapterLoadFailure: sourceDetail.chapterLoadFailure,
         )
     }
 }

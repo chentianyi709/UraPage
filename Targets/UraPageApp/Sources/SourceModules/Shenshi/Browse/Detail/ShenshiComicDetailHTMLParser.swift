@@ -3,8 +3,10 @@ import SwiftSoup
 
 /// 将绅士移动端详情 HTML 解析为来源专属展示模型。
 enum ShenshiComicDetailHTMLParser {
-    /// 读取详情必要字段，并允许发布者、分类、图片数量和附加分区独立缺失。
-    static func detail(from html: String, comicID: String) throws -> ShenshiComicDetail {
+    /// 读取详情必要字段与章节目录，并允许发布者、分类、图片数量和附加分区独立缺失。
+    ///
+    /// 章节列表首屏只渲染前若干条；分页信息随结果返回，由 Client 补齐剩余章节。
+    static func parse(from html: String, comicID: String) throws -> ShenshiParsedDetail {
         do {
             let document = try SwiftSoup.parse(html)
             let detailScope = try document.select(".Introduct_Sub").first() ?? document
@@ -24,7 +26,39 @@ enum ShenshiComicDetailHTMLParser {
             // 图片数量与收藏数写在同一段副栏文案里：取样一次，两个提取函数读同一份。
             let subInfoLines = try subInfoTexts(in: detailScope)
 
-            return try ShenshiComicDetail(
+            // 分页页码按网页首屏实际渲染的条目数计算；解析失败的坏章节不能改变“第 1 页已经渲染了多少条”。
+            let chapterEntries = try document.select("#dv-ch-list li[data-chid]")
+            var parsedChapters: [ShenshiChapter] = []
+            var chapterLoadFailure = false
+            do {
+                parsedChapters = try chapters(from: chapterEntries, comicID: comicID)
+            } catch {
+                chapterLoadFailure = true
+                AppLogger.warning(
+                    "章节首屏解析失败，id=\(comicID)，errorType=\(String(reflecting: type(of: error)))",
+                    category: "Shenshi.Detail",
+                )
+            }
+
+            var parsedPaging: ShenshiChapterPaging?
+            if !chapterLoadFailure {
+                do {
+                    parsedPaging = try chapterPaging(
+                        in: document,
+                        comicID: comicID,
+                        loaded: chapterEntries.count,
+                    )
+                } catch {
+                    chapterLoadFailure = true
+                    parsedChapters = []
+                    AppLogger.warning(
+                        "章节分页信息解析失败，id=\(comicID)，errorType=\(String(reflecting: type(of: error)))",
+                        category: "Shenshi.Detail",
+                    )
+                }
+            }
+
+            let detail = try ShenshiComicDetail(
                 identity: ComicIdentity(sourceID: .shenshi, comicID: comicID),
                 title: title,
                 publisher: publisher(in: detailScope),
@@ -44,6 +78,13 @@ enum ShenshiComicDetailHTMLParser {
                     ),
                 ),
                 relatedComics: relatedComics(in: document),
+                chapters: parsedChapters,
+                chapterLoadFailure: chapterLoadFailure,
+            )
+
+            return ShenshiParsedDetail(
+                detail: detail,
+                chapterPaging: parsedPaging,
             )
         } catch let error as ShenshiAPIError {
             throw error
@@ -199,7 +240,60 @@ enum ShenshiComicDetailHTMLParser {
         return String(match.1)
     }
 
-    /// 跳过单个坏推荐卡片，按网页顺序保留有效推荐项；静态列表不去重。
+    /// 解析章节目录：`#dv-ch-list` 里每条 `li[data-chid]` 的链接指向该话阅读页。
+    ///
+    /// 单章节作品没有这个容器，返回空数组；由详情映射合成唯一章节。
+    /// 坏条目只跳过自身；首屏渲染条数由调用方用原始 DOM 条目统计，避免坏条目影响分页页码。
+    private static func chapters(from entries: Elements, comicID: String) throws -> [ShenshiChapter] {
+        let comic = ComicIdentity(sourceID: .shenshi, comicID: comicID)
+
+        return try entries.compactMap { entry in
+            let chapterID = try entry.attr("data-chid")
+            guard !chapterID.isEmpty,
+                  chapterID.utf8.allSatisfy({ (48 ... 57).contains($0) })
+            else { return nil }
+            guard let anchor = try entry.select("a[href]").first() else { return nil }
+
+            // 弹窗展示用链接文本（「第 1 話」）；`title` 属性是「第N話《完整书名》」，只在文本为空时兜底。
+            let text = try normalizedText(anchor.text())
+            let title = try text.isEmpty ? normalizedText(anchor.attr("title")) : text
+
+            return ShenshiChapter(
+                identity: ChapterIdentity(comic: comic, chapterID: chapterID),
+                title: title,
+            )
+        }
+    }
+
+    /// 章节列表分页：`#dv-ch-more` 声明总数与每页条数；容器缺失说明是单章节作品。
+    ///
+    /// 容器存在但字段非法时不能当作“没有下一页”，否则会把首屏残缺目录当成完整目录。
+    private static func chapterPaging(
+        in document: Document,
+        comicID: String,
+        loaded: Int,
+    ) throws -> ShenshiChapterPaging? {
+        guard let more = try document.select("#dv-ch-more").first() else {
+            return nil
+        }
+        guard let total = try Int(more.attr("data-total")),
+              let limit = try Int(more.attr("data-limit")),
+              total > 0,
+              limit > 0
+        else {
+            throw ShenshiAPIError.invalidResponse
+        }
+
+        let order = try more.attr("data-order")
+        return ShenshiChapterPaging(
+            albumID: comicID,
+            total: total,
+            limit: limit,
+            loaded: loaded,
+            order: order.isEmpty ? "asc" : order,
+        )
+    }
+
     private static func relatedComics(in document: Document) throws -> [ComicListItem] {
         var result: [ComicListItem] = []
         for element in try document.select(".dv-rec-grid a[href*=\"photos-index-aid-\"]") {

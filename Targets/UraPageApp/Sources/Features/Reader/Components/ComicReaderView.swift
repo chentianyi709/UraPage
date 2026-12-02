@@ -39,6 +39,25 @@ struct ComicReaderView: View {
         )
     }
 
+    /// 入口章节的展示前缀（「第 3 話」）；拿不到标题时返回 nil，由各状态退回通用文案。
+    private var chapterPrefix: String? {
+        guard let title = viewModel.input.initialChapterTitle, !title.isEmpty else {
+            return nil
+        }
+
+        return "「\(title)」"
+    }
+
+    /// 首次章节加载失败：能定位到入口章节时点名。
+    private var chapterFailureTitle: String {
+        chapterPrefix.map { "\($0)加载失败" } ?? "章节加载失败"
+    }
+
+    /// 空章节同样点名，和失败态保持一致的措辞。
+    private var emptyChapterTitle: String {
+        chapterPrefix.map { "\($0)没有图片" } ?? "当前章节没有图片"
+    }
+
     var body: some View {
         ReaderSessionHost(
             comicSnapshot: viewModel.input.comicSnapshot,
@@ -73,12 +92,12 @@ struct ComicReaderView: View {
                         )
                     },
                     empty: { EmptyStateView(
-                        title: "当前章节没有图片",
+                        title: emptyChapterTitle,
                         message: isMultiChapter ? "请返回后选择其它章节" : "请返回上一页后重试",
                     ) },
                     failure: { _, error in
                         LoadErrorView(
-                            title: "章节加载失败",
+                            title: chapterFailureTitle,
                             message: error.message,
                             onRetry: viewModel.retry,
                         )

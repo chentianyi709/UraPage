@@ -6,6 +6,7 @@ private struct ComicDetailChapterPicker<Chapter: Identifiable>: ViewModifier {
 
     let chapters: [Chapter]
     let title: KeyPath<Chapter, String>
+    let failureMessage: String?
     let lastReadChapterID: Chapter.ID?
     let onSelect: (Chapter) -> Void
 
@@ -15,6 +16,7 @@ private struct ComicDetailChapterPicker<Chapter: Identifiable>: ViewModifier {
                 ComicChaptersSheet(
                     chapters: chapters,
                     title: title,
+                    failureMessage: failureMessage,
                     lastReadChapterID: lastReadChapterID,
                 ) { chapter in
                     // 关闭和跳转在同一次点击中执行，不等待弹窗动画或异步延迟。
@@ -34,6 +36,7 @@ extension View {
         isPresented: Binding<Bool>,
         chapters: [Chapter],
         title: KeyPath<Chapter, String>,
+        failureMessage: String? = nil,
         lastReadChapterID: Chapter.ID? = nil,
         onSelect: @escaping (Chapter) -> Void,
     ) -> some View {
@@ -42,6 +45,7 @@ extension View {
                 isPresented: isPresented,
                 chapters: chapters,
                 title: title,
+                failureMessage: failureMessage,
                 lastReadChapterID: lastReadChapterID,
                 onSelect: onSelect,
             ),

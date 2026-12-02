@@ -22,6 +22,9 @@ struct BikaComicDetail: ComicDetailContentProviding, Sendable {
 
     let chapters: [BikaComicChapter]
 
+    /// 独立章节接口失败；详情主体照常展示，章节弹窗展示失败提示。
+    let chapterLoadFailure: Bool
+
     /// 已完结且只有一章时直接阅读；其余情况展示章节目录入口。
     var showsChaptersButton: Bool {
         !(isFinished && chapters.count == 1)
