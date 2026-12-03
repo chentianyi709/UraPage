@@ -54,10 +54,22 @@ struct BikaServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendable {
         await client.hostChangeStream()
     }
 
-    /// 登录哔咔账号；成功后 Token 与资料由账号 owner 落盘并发布已登录。
+    /// 登录哔咔账号：换 Token 并验证资料页后，由账号 owner 落盘并发布已登录。
     func login(email: String, password: String) async throws {
         try await SourceServiceOperation.run(failureMessage: "账号登录失败", category: "Bika.Account") {
-            try await account.login(account: email, password: password)
+            let credential: BikaCredential
+            do {
+                credential = try await client.signIn(email: email, password: password)
+            } catch let BikaAPIError.serverRejected(code) where code == 400 {
+                // 哔咔用业务码 400 表示「账号或密码错误」：转成公共的「凭证不成立」，
+                // 让公共登录界面给出可操作文案，不把来源业务码泄漏到页面。
+                throw ComicSourceError.authenticationRequired
+            }
+
+            let profile = try await client.accountProfile(using: credential)
+            try await account.adopt(
+                SourceAuthenticationResult(credential: credential, profile: profile),
+            )
         }
     }
 

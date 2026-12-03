@@ -54,10 +54,16 @@ struct JMComicServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
         await client.hostChangeStream()
     }
 
-    /// 登录禁漫账号；成功后凭证与资料由账号 owner 落盘并发布已登录。
+    /// 登录禁漫账号；`/login` 直接返回凭证与资料，交由账号 owner 落盘并发布已登录。
     func login(username: String, password: String) async throws {
         try await SourceServiceOperation.run(failureMessage: "账号登录失败", category: "JM.Account") {
-            try await account.login(account: username, password: password)
+            let response = try await client.login(username: username, password: password)
+            try await account.adopt(
+                SourceAuthenticationResult(
+                    credential: response.credential,
+                    profile: response.accountProfile,
+                ),
+            )
         }
     }
 

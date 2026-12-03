@@ -12,14 +12,7 @@ struct ShenshiAccountPage: View {
             access: services.account.access,
             profile: services.account.profile,
             login: SourceLoginContent {
-                SourceLoginView(
-                    sourceName: descriptor.displayName,
-                    logo: descriptor.logo,
-                    prompt: "登录后查看绅士账号信息",
-                    identifierKind: .username,
-                ) { username, password in
-                    try await services.login(username: username, password: password)
-                }
+                ShenshiWebLoginPage()
             },
             logout: { await services.logout() },
         ) { profile in

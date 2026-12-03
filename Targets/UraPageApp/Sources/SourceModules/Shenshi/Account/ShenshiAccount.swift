@@ -2,8 +2,9 @@ import Foundation
 
 /// 绅士账号 owner：公共 `SourceAccount` 绑定本源凭证、资料与 Client。
 ///
-/// 登录请求在便利构造里给出：按移动网页协议提交表单、解析 `Set-Cookie`，并用候选 Cookie
-/// 读取资料页验证（验证通过才落盘）。访问事实与 Client 的 401 收口共享同一实例。
+/// 站点登录带网页端滑块验证，App 不再自行提交表单：登录在 WebView 里完成后，
+/// 由 `ShenshiServices.login(context:evidence:)` 用适用 Cookie 读取资料页验证，再交给账号 owner 落盘。
+/// 访问事实与 Client 的 401 收口共享同一实例。
 typealias ShenshiAccount = SourceAccount<ShenshiCredential, ShenshiAccountProfile>
 
 extension SourceAccount where Credential == ShenshiCredential, Profile == ShenshiAccountProfile {
@@ -13,10 +14,6 @@ extension SourceAccount where Credential == ShenshiCredential, Profile == Shensh
             access: access,
             storageKey: ShenshiConfiguration.Storage.accountProfile,
             credentialDidChange: { await client.credentialDidChange() },
-            requestLogin: { username, password in
-                let result = try await client.signIn(username: username, password: password)
-                return SourceAuthenticationResult(credential: result.credential, profile: result.profile)
-            },
         )
     }
 }
