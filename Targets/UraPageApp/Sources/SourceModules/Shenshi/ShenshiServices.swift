@@ -53,16 +53,16 @@ struct ShenshiServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
         await client.hostChangeStream()
     }
 
-    /// 网页登录上下文：同一线路的登录页、资料页与移动端 UA，供 WKWebView 打开登录页。
+    /// 网页登录上下文：同一线路的登录页、账号页与移动端 UA，供 WKWebView 打开登录页。
     func webLoginContext() async throws -> ShenshiWebLoginContext {
         try await SourceServiceOperation.run(failureMessage: "登录页打开失败", category: "Shenshi.Account") {
             try await client.webLoginContext()
         }
     }
 
-    /// 网页登录完成后用证据收尾：提取 Cookie → 验证资料页 → 落盘 → 发布已登录。
+    /// 网页登录完成后用证据收尾：提取 Cookie → 验证「我的空間」→ 落盘 → 发布已登录。
     ///
-    /// - Returns: `.pending` 表示证据还不足以证明登录成功（没有适用 Cookie，或资料页仍是登录页），
+    /// - Returns: `.pending` 表示证据还不足以证明登录成功（没有适用 Cookie，或账号页仍是登录页），
     ///   由登录页继续等待；`.authenticated` 表示凭证与资料已经落盘并发布。
     /// - Throws: 真实的网络、解析或凭证保存失败；「尚未登录」不抛错，也不记失败日志。
     func login(
@@ -71,7 +71,7 @@ struct ShenshiServices: ComicSourceRuntime, SourceHostSettingsProviding, Sendabl
     ) async throws -> SourceWebLoginOutcome {
         let cookieHeader = ShenshiCredential.cookieHeader(
             from: evidence.cookies,
-            for: context.profileURL,
+            for: context.accountURL,
         )
         guard !cookieHeader.isEmpty else {
             return .pending

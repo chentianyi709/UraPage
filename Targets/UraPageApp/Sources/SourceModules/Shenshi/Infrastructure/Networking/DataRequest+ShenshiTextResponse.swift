@@ -8,12 +8,27 @@ extension DataRequest {
     func shenshiParsedTextResponse<Response: Sendable>(
         transform: @Sendable (String) throws -> Response,
     ) async throws -> Response {
-        // HTTP 请求成功后才读取正文，非成功状态交给公共网络错误映射处理。
-        let data = try await validate(statusCode: 200 ..< 300)
-            .serializingData()
-            .value
+        try await shenshiParsedTextResponse { text, _ in
+            try transform(text)
+        }
+    }
 
-        return try await ShenshiTextResponseWorker.parse(data, transform: transform)
+    /// 同上，并额外提供跟随重定向后的最终响应地址。
+    ///
+    /// 网页登录需要区分「账号页」与「被重定向到的登录页」；需要补全相对地址的解析器也可以用它。
+    func shenshiParsedTextResponse<Response: Sendable>(
+        transform: @Sendable (String, URL?) throws -> Response,
+    ) async throws -> Response {
+        // HTTP 请求成功后才读取正文，非成功状态交给公共网络错误映射处理。
+        let task = validate(statusCode: 200 ..< 300).serializingData()
+        let response = await task.response
+        let data = try response.result.get()
+
+        return try await ShenshiTextResponseWorker.parse(
+            data,
+            finalURL: response.response?.url,
+            transform: transform,
+        )
     }
 }
 
@@ -22,7 +37,8 @@ private enum ShenshiTextResponseWorker {
     @concurrent
     static func parse<Response: Sendable>(
         _ data: Data,
-        transform: @Sendable (String) throws -> Response,
+        finalURL: URL?,
+        transform: @Sendable (String, URL?) throws -> Response,
     ) async throws -> Response {
         // HTML 与 Reader 数据脚本当前都使用 UTF-8；传输层在这里统一校验编码。
         guard let text = String(data: data, encoding: .utf8) else {
@@ -30,6 +46,6 @@ private enum ShenshiTextResponseWorker {
             throw ShenshiAPIError.invalidResponse
         }
 
-        return try transform(text)
+        return try transform(text, finalURL)
     }
 }

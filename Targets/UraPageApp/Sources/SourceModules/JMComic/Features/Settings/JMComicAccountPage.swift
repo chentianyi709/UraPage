@@ -28,7 +28,6 @@ struct JMComicAccountPage: View {
             }
 
             SourceAccountDetailRows(rows: [
-                SourceAccountDetailRow(id: "username", title: "用户名", value: profile.username),
                 SourceAccountDetailRow(id: "account-id", title: "ID", value: profile.accountID),
                 SourceAccountDetailRow(id: "level", title: "等级", value: profile.levelText),
             ])

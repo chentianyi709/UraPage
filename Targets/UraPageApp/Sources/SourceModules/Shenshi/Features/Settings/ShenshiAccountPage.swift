@@ -17,12 +17,33 @@ struct ShenshiAccountPage: View {
             logout: { await services.logout() },
         ) { profile in
             SourceAccountProfileHeader(displayName: profile.displayName, usesSurfaceBackground: true) {
+                avatar(profile)
+            }
+        }
+    }
+
+    /// 头像：优先当前账号头像；未设置或加载失败时回退来源 Logo。
+    ///
+    /// 走来源图片管线：相对 locator 按当前线路补全，请求带本源 UA 与 Referer，
+    /// 并与其它来源图片共用缓存；加载中和失败都由 Logo 占位。
+    @ContentBuilder
+    private func avatar(_ profile: ShenshiAccountProfile) -> some View {
+        if let avatarLocator = profile.avatarLocator, !avatarLocator.isEmpty {
+            ComicImageView(
+                reference: ComicImageReference(
+                    sourceID: .shenshi,
+                    ownerID: "",
+                    locator: avatarLocator,
+                    purpose: .avatar,
+                    variant: nil,
+                ),
+                targetSize: CGSize(width: 104, height: 104),
+            ) { _ in
                 SourceLogoView(descriptor.logo, size: 104)
             }
-
-            SourceAccountDetailRows(rows: [
-                SourceAccountDetailRow(id: "username", title: "用户名", value: profile.username),
-            ])
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        } else {
+            SourceLogoView(descriptor.logo, size: 104)
         }
     }
 }

@@ -9,7 +9,7 @@ struct ShenshiCredential: Codable, Sendable {
 }
 
 extension ShenshiCredential {
-    /// 从网页登录证据中筛出适用于资料页的 Cookie，并拼成请求头。
+    /// 从网页登录证据中筛出适用于账号页的 Cookie，并拼成请求头。
     ///
     /// 只保留域名、路径、Secure 与过期时间都匹配目标地址的 Cookie；同名 Cookie 取
     /// 路径更长、域名更具体的一条，避免把登录前的访客值与登录后的会话值一起发送。

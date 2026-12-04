@@ -5,6 +5,8 @@ import SwiftUI
 /// 三种状态的切换、检查态、检查失败重试、退出二次确认与失败提示、退出后是否关闭承载弹窗
 /// 都在这里；来源只提供差异部分：登录入口内容、当前展示资料、按资料渲染的资料内容、退出动作。
 /// 资料为 `nil` 表示本地账号状态不完整，回到登录表单让用户重新建立完整状态。
+/// 退出入口放在导航栏前缘，承载本页的容器必须提供 `NavigationStack`；当前三个来源都在
+/// 设置弹窗的导航栈内，换容器时需保留这一点。
 struct SourceAccountPage<Profile: Sendable, ProfileContent: View>: View {
     /// 访问事实 owner；页面据此在检查态／未登录／已登录／失败之间切换。
     let access: any SourceAccessProvider
@@ -73,6 +75,13 @@ struct SourceAccountPage<Profile: Sendable, ProfileContent: View>: View {
         .task {
             await access.ensureRestored()
         }
+        .toolbar {
+            if isShowingProfile {
+                ToolbarItem(placement: .topBarLeading) {
+                    logoutButton
+                }
+            }
+        }
         .alert(isPresented: $showsLogoutConfirmation) {
             Alert(
                 title: Text("退出登录？"),
@@ -94,7 +103,34 @@ struct SourceAccountPage<Profile: Sendable, ProfileContent: View>: View {
 
     // MARK: - 已登录
 
-    /// 资料页：背景、资料内容与退出操作。
+    /// 已登录且有完整资料：导航栏左侧显示退出入口。
+    private var isShowingProfile: Bool {
+        guard case .authenticated = access.current else {
+            return false
+        }
+
+        return profile != nil
+    }
+
+    /// 导航栏左上角的退出入口；主题色图标，退出期间用同色进度圈。
+    private var logoutButton: some View {
+        Button {
+            showsLogoutConfirmation = true
+        } label: {
+            if isLoggingOut {
+                ProgressView()
+                    .tint(Color.brandPrimary)
+            } else {
+                Image(systemName: "door.left.hand.open")
+                    .foregroundStyle(Color.brandPrimary)
+            }
+        }
+        .tint(Color.brandPrimary)
+        .disabled(isLoggingOut)
+        .accessibilityLabel("退出登录")
+    }
+
+    /// 资料页：背景与资料内容。
     private func profileScreen(_ profile: Profile) -> some View {
         ZStack {
             SourceLoginBackground()
@@ -102,40 +138,11 @@ struct SourceAccountPage<Profile: Sendable, ProfileContent: View>: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 28) {
                     profileContent(profile)
-                    logoutSection
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 72)
                 .padding(.bottom, 32)
             }
-        }
-    }
-
-    /// 退出登录按钮与失败提示。
-    private var logoutSection: some View {
-        VStack(spacing: 12) {
-            Button {
-                showsLogoutConfirmation = true
-            } label: {
-                Group {
-                    if isLoggingOut {
-                        ProgressView()
-                            .tint(Color.textOnPrimary)
-                    } else {
-                        Text("退出登录")
-                            .font(.system(size: 17, weight: .semibold))
-                    }
-                }
-                .foregroundStyle(Color.textOnPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color.error)
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(isLoggingOut)
         }
     }
 

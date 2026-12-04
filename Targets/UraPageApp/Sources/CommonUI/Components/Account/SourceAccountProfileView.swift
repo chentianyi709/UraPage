@@ -4,7 +4,7 @@ import SwiftUI
 struct SourceAccountProfileHeader<Avatar: View>: View {
     let displayName: String
 
-    /// 是否为头像加圆角表面与阴影：来源 Logo 需要，远程头像（自带圆形裁剪）不需要。
+    /// 是否为头像加圆角表面与阴影：来源 Logo 或圆角方形头像需要，圆形头像不需要。
     let usesSurfaceBackground: Bool
 
     /// 头像槽位；来源提供 104pt 的内容。
@@ -22,7 +22,7 @@ struct SourceAccountProfileHeader<Avatar: View>: View {
         }
     }
 
-    /// 头像：来源 Logo 需要圆角表面与阴影，远程头像（自带圆形裁剪）不需要。
+    /// 头像：来源 Logo 或圆角方形头像需要圆角表面与阴影，圆形头像不需要。
     @ContentBuilder
     private var avatarView: some View {
         if usesSurfaceBackground {
